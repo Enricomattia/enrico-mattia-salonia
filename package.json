@@ -16,7 +16,7 @@
     "sync:pathos-review-assets": "node scripts/pathos-review-assets.cjs && node scripts/pathos-review-editor.cjs",
     "test:pathos-images": "node --test tests/pathos-page-images.cjs",
     "test:pathos-books": "node --test tests/pathos-books.cjs tests/pathos-isbn-fallback.cjs && node tests/pathos-books-browser.cjs",
-    "test:pathos-match": "node --test tests/pathos-match.cjs && node tests/pathos-discovery-browser.cjs",
+    "test:pathos-match": "node --test tests/pathos-match.cjs tests/pathos-recommendations.cjs && node tests/pathos-discovery-browser.cjs",
     "test:pathos-match-real": "node tests/pathos-match-real.cjs"
   },
   "dependencies": {
