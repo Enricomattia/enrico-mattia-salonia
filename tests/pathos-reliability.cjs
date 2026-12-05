@@ -94,6 +94,77 @@ async function backup(page){
   return JSON.parse(Buffer.concat(chunks).toString());
 }
 async function run(name,fn){await fn();console.log('PASS '+name);}
+async function checkEditionCoverCopy(page){
+  const remote='https://edition-copy.example/barone.jpg';
+  const before=await archive(page);
+  const book=copy(fixture);
+  book.works[0].cover=remote;
+  book.experiences[0].edition.cover=remote;
+  book.works.push({id:'film',title:'Film with a poster',type:'Film',cover:pixel});
+  book.experiences.push({id:'viewing',workId:'film',endDate:'2026-10-02',status:'completed',isPublic:true,cover:pixel});
+  const artwork=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=24;canvas.height=32;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#ab5737';ctx.fillRect(0,0,24,32);
+    return canvas.toDataURL();
+  });
+  await page.route(remote,route=>route.fulfill({contentType:'image/png',body:Buffer.from(artwork.split(',')[1],'base64')}));
+  let rejectDownload=false;
+  const endpoint='**/api/pathos/page-images';
+  await page.route(endpoint,route=>{
+    assert.deepEqual(route.request().postDataJSON(),{url:remote,mode:'store'});
+    return route.fulfill(rejectDownload?{status:502,json:{error:'Image unavailable'}}:{json:{dataUrl:artwork}});
+  });
+  await restore(page,book);
+  await page.evaluate(()=>openExperiencePage('viewing'));
+  await page.locator('#workDialog[open] .work-detail-cover img').waitFor();
+  assert.equal(await page.locator('#workDialog[open] .experience img').count(),0);
+  assert.equal(await page.locator('#workDialog[open] .experience-edit').isVisible(),true);
+  await page.locator('#closeWorkDialog').click();
+  const editEdition=async()=>{
+    await page.evaluate(()=>openExperiencePage('reading-1'));
+    await page.locator('#workDialog[open] .experience-edit').click();
+    await page.locator('#bookEditionDetails > summary').click();
+  };
+  const cover=page.locator('#editionCoverInput'),copyButton=page.locator('#copyEditionCover');
+  const takeCopy=async()=>{
+    await copyButton.click();
+    await page.getByText('Image ready. Save to include it in your archive and backups.',{exact:true}).waitFor();
+    assert.match(await cover.inputValue(),/^data:image\/jpeg;base64,/);
+    assert.equal(await copyButton.isVisible(),false);
+  };
+  await editEdition();
+  rejectDownload=true;
+  await copyButton.click();
+  await page.getByText('Could not save a copy. Try again or choose an image file.',{exact:true}).waitFor();
+  assert.equal(await cover.inputValue(),remote);
+  rejectDownload=false;
+  await takeCopy();
+  assert.equal((await archive(page)).experiences[0].edition.cover,remote);
+  await page.locator('#cancelBtn').click();
+  await editEdition();
+  assert.equal(await cover.inputValue(),remote);
+  await takeCopy();
+  const stored=await cover.inputValue();
+  await page.locator('#entryForm button[type="submit"]').click();
+  await page.locator('#entryDialog').waitFor({state:'hidden'});
+  await saved(page);
+  const exported=await backup(page);
+  for(const [key,value] of Object.entries({...book.experiences[0].edition,cover:stored})){
+    assert.equal(exported.experiences[0].edition[key],value,key);
+  }
+  assert.deepEqual(exported.experiences[0].quotes,book.experiences[0].quotes);
+  assert.equal(exported.experiences[0].isPublic,book.experiences[0].isPublic);
+  const personalMode=(await page.url()).includes('/pathos-personal/');
+  if(personalMode)await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForFunction(()=>window.pathosCanEdit&&db.experiences[0]?.edition?.cover.startsWith('data:image/jpeg'));
+  await navigatePage(page,'passages');
+  await page.locator('#passagesList .passage-card.has-cover-accent[data-exp="reading-1"]').waitFor();
+  if(personalMode)await page.context().setOffline(false);
+  await page.unroute(endpoint);
+  await page.unroute(remote);
+  await restore(page,before);
+}
 async function checkArchiveViews(page){
   await checkNavigation(page,process.env.PATHOS_UI_SCREENSHOTS);
   await checkCoverAccents(page);
@@ -273,6 +344,7 @@ async function checkArchiveViews(page){
     assert.equal((await archive(page)).experiences[0].edition.cover,pixel);
     await ctx.setOffline(false);
   });
+  await run('Personal copies an exact cover and shows one cover per work page',()=>checkEditionCoverCopy(page));
   await run('Timeline navigation, retained reviews/passages, mobile/touch and exact-edition covers',()=>checkArchiveViews(page));
   await run('official-page image suggestions preserve records until Save, protect manual covers and fail safely offline',async()=>{
     const eventUrl='https://venue.example/events/ka-in/',image1='https://images.example/production-01.png',image2='https://images.example/production-02.png';
@@ -451,6 +523,7 @@ async function checkArchiveViews(page){
     await hosted.addInitScript(()=>{window.mockOwner=true;});
     const owner=await observe(await hosted.newPage());await owner.goto(origin+'/pathos/app.html');
     await owner.waitForFunction(()=>window.pathosCanEdit);
+    await checkEditionCoverCopy(owner);
     await checkReviewFormatting(owner,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS});
     await checkNavigation(owner,process.env.PATHOS_UI_SCREENSHOTS);
     await checkEntryDetails(owner,{backup,restore});
