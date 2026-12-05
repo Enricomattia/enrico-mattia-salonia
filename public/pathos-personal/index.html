@@ -785,7 +785,7 @@ body:not(.pathos-owner) .experience-edit{display:none}
  .year-cover-month{padding-top:0}
 }
 @media(max-width:600px) and (forced-colors:active){nav.tabs{border-top:1px solid CanvasText}}
-.edition-cover-preview{width:100px;max-width:100%;height:140px;overflow:hidden;background:var(--soft)}.edition-cover-preview img{width:100%;height:100%;object-fit:contain}.vocabulary-suggestions{display:flex;flex-wrap:wrap;gap:6px}.vocabulary-suggestions[hidden],[hidden]#experienceCoverField,[hidden]#experienceCoverPreview{display:none!important}.vocabulary-suggestions button{font:inherit;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 10px;cursor:pointer}.experience-cover{float:right;width:64px;height:90px;position:relative;overflow:hidden;margin:12px 0 12px 16px}.experience-cover img{width:100%;height:100%;object-fit:cover}.experience:after{content:'';display:block;clear:both}
+.edition-cover-preview{width:100px;max-width:100%;height:140px;overflow:hidden;background:var(--soft)}.edition-cover-preview img{width:100%;height:100%;object-fit:contain}.vocabulary-suggestions{display:flex;flex-wrap:wrap;gap:6px}.vocabulary-suggestions[hidden],[hidden]#experienceCoverField,[hidden]#experienceCoverPreview{display:none!important}.vocabulary-suggestions button{font:inherit;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 10px;cursor:pointer}#copyEditionCover[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="/pathos-personal/catalogue-setup.css">
 <link rel="stylesheet" href="/pathos-personal/publish.css">
@@ -1126,7 +1126,7 @@ body:not(.pathos-owner) .experience-edit{display:none}
               <label class="field">Format<input class="input" name="editionFormat" placeholder="paperback, digital…"></label>
               <label class="field">Pages<input class="input" name="editionPages" inputmode="numeric"></label>
               <label class="field span-3">Exact edition cover URL<input id="editionCoverInput" class="input" name="editionCover"></label>
-              <div class="span-3 cover-upload-row"><div id="editionCoverPreview" class="edition-preview">📚</div><label class="btn file-btn">Choose your own cover<input id="editionCoverFile" type="file" accept="image/*" hidden></label><span class="catalog-hint">Saved locally and included in backups.</span></div>
+              <div class="span-3 cover-upload-row"><div id="editionCoverPreview" class="edition-preview">📚</div><label class="btn file-btn">Choose your own cover<input id="editionCoverFile" type="file" accept="image/*" hidden></label><button type="button" class="btn" id="copyEditionCover" hidden>Save a copy</button><span class="catalog-hint" id="editionCoverStatus" role="status"></span></div>
             </div>
             <div id="editionCurrent" class="edition-current"></div>
           </div>
@@ -1888,7 +1888,7 @@ function experienceHTML(w,e){
   const edition=editionSummary(e.edition,false);
   const facts=[range,cardVenue(w,e)].filter(Boolean).map(esc).join(' · ');
   const quotes=quotesForExperience(e);
-  return `<article class="experience" id="experience-${esc(e.id)}"${coverAccentAttr(w,e)}><div class="experience-head"><strong class="experience-date">${esc(dateLabel(e.endDate||e.startDate)||STATUS_LABELS[e.status]||'Undated')}</strong>${statusPill(e.status)}${e.repeat?'<span class="pill">repeat</span>':''}${ratingPips(e.rating)}<button type="button" class="btn subtle experience-edit" data-edit="${esc(e.id)}">Edit</button></div>${e.cover?coverHTML(w,'experience-cover',e):''}${facts?`<div class="experience-facts">${facts}</div>`:''}${w.type==='Book'&&(e.moods?.length||e.pace)?`<div class="experience-profile meta">${esc([...(e.moods||[]),e.pace?e.pace[0].toUpperCase()+e.pace.slice(1)+' pace':''].filter(Boolean).join(' · '))}</div>`:''}${e.viewingLanguage?`<div class="experience-language"><strong>Viewing language:</strong> ${esc(e.viewingLanguage)}</div>`:''}${edition?`<div class="experience-edition"><strong>Edition:</strong> ${esc(edition)}</div>`:''}${e.sourceUrl&&w.type!=='Theatre'?`<div class="experience-source">${sourcePageLink(e)}</div>`:''}${e.review?`<div class="experience-review review-rich">${PathosReview.render(e.review)}</div>`:''}${quotes.length?`<div class="experience-passages"><div class="eyebrow">PASSAGES</div>${quotes.map(q=>`<figure class="experience-quote saved-passage"><blockquote>${esc(q.text).replace(/\n/g,'<br>')}</blockquote>${q.note?`<figcaption>${esc(q.note)}</figcaption>`:''}</figure>`).join('')}</div>`:''}${e.tags?.length?`<div class="tag-row">${e.tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>`:''}${e.loggedDate?`<div class="meta small" style="margin-top:8px">Logged/added: ${esc(dateLabel(e.loggedDate))}</div>`:''}</article>`;
+  return `<article class="experience" id="experience-${esc(e.id)}"${coverAccentAttr(w,e)}><div class="experience-head"><strong class="experience-date">${esc(dateLabel(e.endDate||e.startDate)||STATUS_LABELS[e.status]||'Undated')}</strong>${statusPill(e.status)}${e.repeat?'<span class="pill">repeat</span>':''}${ratingPips(e.rating)}<button type="button" class="btn subtle experience-edit" data-edit="${esc(e.id)}">Edit</button></div>${facts?`<div class="experience-facts">${facts}</div>`:''}${w.type==='Book'&&(e.moods?.length||e.pace)?`<div class="experience-profile meta">${esc([...(e.moods||[]),e.pace?e.pace[0].toUpperCase()+e.pace.slice(1)+' pace':''].filter(Boolean).join(' · '))}</div>`:''}${e.viewingLanguage?`<div class="experience-language"><strong>Viewing language:</strong> ${esc(e.viewingLanguage)}</div>`:''}${edition?`<div class="experience-edition"><strong>Edition:</strong> ${esc(edition)}</div>`:''}${e.sourceUrl&&w.type!=='Theatre'?`<div class="experience-source">${sourcePageLink(e)}</div>`:''}${e.review?`<div class="experience-review review-rich">${PathosReview.render(e.review)}</div>`:''}${quotes.length?`<div class="experience-passages"><div class="eyebrow">PASSAGES</div>${quotes.map(q=>`<figure class="experience-quote saved-passage"><blockquote>${esc(q.text).replace(/\n/g,'<br>')}</blockquote>${q.note?`<figcaption>${esc(q.note)}</figcaption>`:''}</figure>`).join('')}</div>`:''}${e.tags?.length?`<div class="tag-row">${e.tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>`:''}${e.loggedDate?`<div class="meta small" style="margin-top:8px">Logged/added: ${esc(dateLabel(e.loggedDate))}</div>`:''}</article>`;
 }
 function renderWorkPage(id){
   const w=workFor(id);if(!w)return false;const ex=experiencesFor(id),latest=ex[0];
@@ -2046,7 +2046,7 @@ async function findPageImages(automatic=false){
       button.onclick=async()=>{
         const existing=f.elements.cover.value.trim(),chosen=images[index].url;
         if(existing&&existing!==chosen&&safeWebUrl(existing)!==source&&!confirm('Replace the current cover with this image?'))return;
-        const revision=pageImageRevision;const stored=await selectExperienceCover(signal=>storedRemoteCover(chosen,signal));if(!stored||revision!==pageImageRevision)return;
+        const revision=pageImageRevision;const stored=await selectCover(signal=>storedRemoteCover(chosen,signal));if(!stored||revision!==pageImageRevision)return;
         $('pageImageResults').querySelectorAll('button').forEach(node=>node.setAttribute('aria-pressed',String(node===button)));
         $('pageImageStatus').textContent='Image stored in the form. Save the entry to keep it in your archive.';
       };
@@ -2080,7 +2080,7 @@ function validateDateOrder(report=false){
   if(bad&&report)end.reportValidity();return !bad;
 }
 function updateEditionPanel(){const f=$('entryForm');if(!f)return;$('viewingLanguageField').classList.toggle('hidden',f.elements.type.value!=='Film');const show=f.elements.type.value==='Book';$('bookProfileDetails').classList.toggle('hidden',!show);$('bookOwnedField').classList.toggle('hidden',!show);$('bookEditionDetails')?.classList.toggle('hidden',!show);$('editionPanel')?.classList.toggle('hidden',!show);if(show)renderEditionPreview();else renderBookCoverPreview()}
-function clearEditionForm(){const f=$('entryForm');if(!f)return;['editionTitle','editionGoogleBooksId','editionSourceUrl','editionIsbn','editionEan','editionOtherType','editionOtherId','editionSourceId','editionPublisher','editionSeries','editionSeriesNumber','editionYear','editionLanguage','editionFormat','editionPages','editionCover','editionOlid','editionWorkKey'].forEach(k=>{if(f.elements[k])f.elements[k].value=''});selectedEdition=null;cancelEditionLookup();editionCandidates=[];editionWorkKey='';editionNext=null;editionVisible=30;$('editionSearch').value='';$('editionLanguageFilter').value='';$('editionPublisherFilter').value='';$('editionResults')?.classList.add('hidden');if($('editionResults'))$('editionResults').innerHTML='';if($('editionCurrent'))$('editionCurrent').textContent='';renderEditionPreview()}
+function clearEditionForm(){const f=$('entryForm');if(!f)return;resetCoverTask();['editionTitle','editionGoogleBooksId','editionSourceUrl','editionIsbn','editionEan','editionOtherType','editionOtherId','editionSourceId','editionPublisher','editionSeries','editionSeriesNumber','editionYear','editionLanguage','editionFormat','editionPages','editionCover','editionOlid','editionWorkKey'].forEach(k=>{if(f.elements[k])f.elements[k].value=''});selectedEdition=null;cancelEditionLookup();editionCandidates=[];editionWorkKey='';editionNext=null;editionVisible=30;$('editionSearch').value='';$('editionLanguageFilter').value='';$('editionPublisherFilter').value='';$('editionResults')?.classList.add('hidden');if($('editionResults'))$('editionResults').innerHTML='';if($('editionCurrent'))$('editionCurrent').textContent='';renderEditionPreview()}
 function editionFromForm(){
   const f=$('entryForm').elements;
   const edition=normalizeEdition({
@@ -2108,8 +2108,8 @@ $('bookCoverPreview').querySelector('img').addEventListener('error',()=>{
   const box=$('bookCoverPreview'),img=box.querySelector('img');
   img.removeAttribute('src');box.hidden=true;
 });
-function renderEditionPreview(){renderBookCoverPreview();const box=$('editionCoverPreview');if(!box)return;const url=$('entryForm')?.elements?.editionCover?.value?.trim()||'';box.innerHTML=url?`<img src="${esc(url)}" alt="">`:'📚';const img=box.querySelector('img');if(img){img.onload=()=>{box.title='Exact edition cover'};img.onerror=()=>{box.textContent='📚';box.title='That cover URL did not return an image';const cur=$('editionCurrent');if(cur&&!/Loading|Looking up/.test(cur.textContent||''))cur.textContent='That cover URL does not return an image. You can choose your own cover below.'}}}
-function fillEditionForm(ed){ed=normalizeEdition(ed);if(!ed)return;selectedEdition=ed;const f=$('entryForm');const vals={editionTitle:ed.title,editionGoogleBooksId:ed.googleBooksId,editionSourceUrl:ed.sourceUrl,editionIsbn:ed.isbn,editionEan:ed.ean,editionOtherType:ed.identifierType,editionOtherId:ed.identifierValue,editionSourceId:ed.sourceId,editionPublisher:ed.publisher,editionSeries:ed.series,editionSeriesNumber:ed.seriesNumber,editionYear:ed.publishYear,editionLanguage:languageLabel(ed.language),editionFormat:ed.format,editionPages:ed.pages,editionCover:ed.cover,editionOlid:ed.olid,editionWorkKey:ed.workKey};Object.entries(vals).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});$('editionCurrent').innerHTML=esc(editionSummary(ed)||'Edition selected')+' '+editionLinks(ed);renderEditionPreview()}
+function renderEditionPreview(){renderBookCoverPreview();const box=$('editionCoverPreview');if(!box)return;const url=$('editionCoverInput').value.trim();$('copyEditionCover').hidden=!safeWebUrl(url);box.innerHTML=url?`<img src="${esc(url)}" alt="">`:'📚';const img=box.querySelector('img');if(img){img.onload=()=>{box.title='Exact edition cover'};img.onerror=()=>{box.textContent='📚';box.title='That cover URL did not return an image';const cur=$('editionCurrent');if(cur&&!/Loading|Looking up/.test(cur.textContent||''))cur.textContent='That cover URL does not return an image. You can choose your own cover below.'}}}
+function fillEditionForm(ed){ed=normalizeEdition(ed);if(!ed)return;resetCoverTask();selectedEdition=ed;const f=$('entryForm');const vals={editionTitle:ed.title,editionGoogleBooksId:ed.googleBooksId,editionSourceUrl:ed.sourceUrl,editionIsbn:ed.isbn,editionEan:ed.ean,editionOtherType:ed.identifierType,editionOtherId:ed.identifierValue,editionSourceId:ed.sourceId,editionPublisher:ed.publisher,editionSeries:ed.series,editionSeriesNumber:ed.seriesNumber,editionYear:ed.publishYear,editionLanguage:languageLabel(ed.language),editionFormat:ed.format,editionPages:ed.pages,editionCover:ed.cover,editionOlid:ed.olid,editionWorkKey:ed.workKey};Object.entries(vals).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});$('editionCurrent').innerHTML=esc(editionSummary(ed)||'Edition selected')+' '+editionLinks(ed);renderEditionPreview()}
 function editionSearchText(ed){return norm([ed.isbn,ed.ean,ed.identifierType,ed.identifierValue,ed.sourceId,ed.title,ed.googleBooksId,ed.publisher,ed.series,ed.seriesNumber,ed.publishYear,ed.language,languageLabel(ed.language),ed.format,ed.pages,ed.olid].filter(Boolean).join(' '))}
 async function selectEntryEdition(edition, exactLookup){
   cancelEditionLookup();
@@ -2146,7 +2146,15 @@ async function editionLookup(){
   const wk=editionWorkKey||$('entryForm').elements.editionWorkKey?.value||selectedCatalogItem?.external?.openlibraryKey||'';if(wk)await loadEditionsForWork(wk);else $('editionCurrent').textContent='Choose an Open Library work or enter an ISBN. You can also enter the edition manually.';
 }
 let coverTaskRevision=0,coverTaskBusy=false,coverTaskRequest=null;
-function resetCoverTask(){coverTaskRevision++;coverTaskRequest?.abort();coverTaskRequest=null;coverTaskBusy=false;$('experienceCoverStatus').textContent='';}
+function resetCoverTask(){
+  coverTaskRevision++;
+  coverTaskRequest?.abort();
+  coverTaskRequest=null;
+  coverTaskBusy=false;
+  $('experienceCoverStatus').textContent='';
+  $('editionCoverStatus').textContent='';
+  $('copyEditionCover').disabled=false;
+}
 function renderExperienceCover(){const url=$('entryForm').elements.cover.value.trim(),box=$('experienceCoverPreview'),input=$('experienceCoverInput');input.value=safeWebUrl(url);input.placeholder=url.startsWith('data:')?'Replace with an image URL':'Image URL';box.hidden=!url;box.innerHTML=url?'<img src="'+esc(url)+'" alt="Selected cover">':'';}
 async function storedRemoteCover(url,signal){
  const response=await fetch('/api/pathos/page-images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,mode:'store'}),signal});
@@ -2154,16 +2162,38 @@ async function storedRemoteCover(url,signal){
  if(!/^data:image\/(?:png|jpeg|webp|gif|avif);base64,/.test(result.dataUrl||''))throw new Error('That link did not return a supported image.');
  const blob=await (await fetch(result.dataUrl)).blob();return compressCover(blob);
 }
-async function selectExperienceCover(load){
- resetCoverTask();const revision=coverTaskRevision,controller=new AbortController();coverTaskRequest=controller;coverTaskBusy=true;
- const previous=$('entryForm').elements.cover.value;$('experienceCoverStatus').textContent='Storing image…';
- const timeout=setTimeout(()=>controller.abort(),15000);
- try{const url=await load(controller.signal);if(revision!==coverTaskRevision||!$('entryDialog').open||!window.pathosCanEdit||$('entryForm').elements.cover.value!==previous)return false;
- $('entryForm').elements.cover.value=url;renderExperienceCover();$('experienceCoverStatus').textContent='Image ready. Save to keep it with this experience and in backups.';return true;
- }catch(error){if(revision===coverTaskRevision)$('experienceCoverStatus').textContent='Could not store that image. Upload your own image or try again.';return false;}
- finally{clearTimeout(timeout);if(revision===coverTaskRevision){coverTaskBusy=false;coverTaskRequest=null;}}
+async function selectCover(load, edition=false){
+  if(!window.pathosCanEdit||archiveBusy||!$('entryDialog').open)return false;
+  resetCoverTask();
+  const revision=coverTaskRevision,controller=new AbortController();
+  const field=$('entryForm').elements[edition?'editionCover':'cover'];
+  const status=$(edition?'editionCoverStatus':'experienceCoverStatus');
+  const previous=field.value;
+  coverTaskRequest=controller;
+  coverTaskBusy=true;
+  if(edition)$('copyEditionCover').disabled=true;
+  status.textContent='Preparing image…';
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const url=await load(controller.signal);
+    if(revision!==coverTaskRevision||!$('entryDialog').open||!window.pathosCanEdit||field.value!==previous)return false;
+    field.value=url;
+    if(edition)renderEditionPreview();else renderExperienceCover();
+    status.textContent='Image ready. Save to include it in your archive and backups.';
+    return true;
+  }catch{
+    if(revision===coverTaskRevision)status.textContent='Could not save a copy. Try again or choose an image file.';
+    return false;
+  }finally{
+    clearTimeout(timeout);
+    if(revision===coverTaskRevision){
+      coverTaskBusy=false;
+      coverTaskRequest=null;
+      if(edition)$('copyEditionCover').disabled=false;
+    }
+  }
 }
-$('experienceCoverFile').addEventListener('change',async event=>{const file=event.target.files?.[0];event.target.value='';if(file)await selectExperienceCover(()=>compressCover(file));});
+$('experienceCoverFile').addEventListener('change',async event=>{const file=event.target.files?.[0];event.target.value='';if(file)await selectCover(()=>compressCover(file));});
 $('experienceCoverInput').addEventListener('input',event=>{resetCoverTask();$('entryForm').elements.cover.value=event.target.value;const box=$('experienceCoverPreview');box.hidden=true;box.innerHTML='';});
 $('entryDialog').addEventListener('close',()=>{resetCoverTask();closeVocabularySuggestions();});
 async function compressCover(file,maxWidth=600,maxHeight=900){if(!file)return'';const bmp=await createImageBitmap(file);const scale=Math.min(1,maxWidth/bmp.width,maxHeight/bmp.height);const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();return c.toDataURL('image/jpeg',.78)}
@@ -2247,7 +2277,7 @@ $('entryForm').addEventListener('submit',async ev=>{if(!window.pathosCanEdit||ar
     return;
   }
   if(coverTaskBusy){toast('Wait for the cover image to finish.');return;}
-  const cover=form.elements.cover.value.trim();if(pageImagesAllowed()&&safeWebUrl(cover)&&safeWebUrl(cover)!==safeWebUrl(form.elements.sourceUrl.value)){if(!await selectExperienceCover(signal=>storedRemoteCover(cover,signal)))return;}const f=new FormData(form);let data=Object.fromEntries(f.entries());if(SINGLE_DATE_MEDIA[data.type])data.startDate='';if(!validateDateOrder(true))return;data.venue=canonicalDetail(f.get('venue'),'venues');data.viewingLanguage=canonicalDetail(f.get('viewingLanguage'),'languages');data.repeat=f.get('repeat')==='on';data.tags=canonicalTerms(f.get('tags'),'tags');if(data.type==='Book'){data.genres=canonicalTerms(f.get('bookGenres'),'genres');data.moods=canonicalTerms(f.get('bookMoods'),'moods');data.pace=normalizePace(f.get('bookPace'));}data.liked=f.get('liked')==='on';data.owned=f.get('owned')==='on';data.quotes=quotesFromEditor();data=mergeSelectedCatalog(data);if(data.type==='Book')data.edition=editionFromForm();
+  const cover=form.elements.cover.value.trim();if(pageImagesAllowed()&&safeWebUrl(cover)&&safeWebUrl(cover)!==safeWebUrl(form.elements.sourceUrl.value)){if(!await selectCover(signal=>storedRemoteCover(cover,signal)))return;}const f=new FormData(form);let data=Object.fromEntries(f.entries());if(SINGLE_DATE_MEDIA[data.type])data.startDate='';if(!validateDateOrder(true))return;data.venue=canonicalDetail(f.get('venue'),'venues');data.viewingLanguage=canonicalDetail(f.get('viewingLanguage'),'languages');data.repeat=f.get('repeat')==='on';data.tags=canonicalTerms(f.get('tags'),'tags');if(data.type==='Book'){data.genres=canonicalTerms(f.get('bookGenres'),'genres');data.moods=canonicalTerms(f.get('bookMoods'),'moods');data.pace=normalizePace(f.get('bookPace'));}data.liked=f.get('liked')==='on';data.owned=f.get('owned')==='on';data.quotes=quotesFromEditor();data=mergeSelectedCatalog(data);if(data.type==='Book')data.edition=editionFromForm();
   if(editingExperienceId){
     const e=db.experiences.find(x=>x.id===editingExperienceId),oldWork=workFor(e.workId);
     const oldIsbn=oldWork?.type==='Book'&&catalogue?.isbnInTitle(oldWork.title);
@@ -2333,8 +2363,16 @@ if($('endDateInput'))$('endDateInput').addEventListener('input',()=>{
 });
 if($('editionLookupBtn'))$('editionLookupBtn').onclick=editionLookup;
 if($('editionSearch'))$('editionSearch').addEventListener('input',()=>{if(editionCandidates.length)renderEditionResults($('editionSearch').value)});
-if($('editionCoverInput'))$('editionCoverInput').addEventListener('input',renderEditionPreview);
-if($('editionCoverFile'))$('editionCoverFile').addEventListener('change',async ev=>{const file=ev.target.files?.[0];if(!file)return;try{$('editionCurrent').textContent='Compressing your cover…';const url=await compressCover(file);$('entryForm').elements.editionCover.value=url;renderEditionPreview();$('editionCurrent').textContent='Custom cover selected. It will be stored with this reading and included in backups.'}catch{$('editionCurrent').textContent='Could not read that image.'}ev.target.value=''});
+$('editionCoverInput').addEventListener('input',()=>{resetCoverTask();renderEditionPreview();});
+$('copyEditionCover').addEventListener('click',()=>{
+  const url=safeWebUrl($('editionCoverInput').value);
+  if(url&&!coverTaskBusy)void selectCover(signal=>storedRemoteCover(url,signal),true);
+});
+$('editionCoverFile').addEventListener('change',event=>{
+  const file=event.target.files?.[0];
+  event.target.value='';
+  if(file)void selectCover(()=>compressCover(file),true);
+});
 for(const id of ['editionLanguageFilter','editionPublisherFilter'])$(id).addEventListener('input',()=>{cancelEditionLookup();editionNext=null;editionVisible=30;renderEditionResults($('editionSearch').value)});
 if($('enrichBooksBtn'))$('enrichBooksBtn').onclick=()=>enrichWorks('books');if($('enrichFilmsBtn'))$('enrichFilmsBtn').onclick=()=>enrichWorks('screen');if($('enrichAllBtn'))$('enrichAllBtn').onclick=enrichEverything;
 $('backupBtn').onclick=()=>exportArchive(db);
