@@ -19,7 +19,7 @@ const ownerToken='Bearer synthetic-owner-token-for-testing';
 const accountId='1'.repeat(32);
 const options={accountId,apiToken:cfToken,tmdbToken,googleKey:'',referrer:'https://pathos.example/',signal:new AbortController().signal};
 const recognized={title:'Solaris',creator:'Andrei Tarkovsky',year:'1972',reason:'A quiet film about memory.'};
-const prompt={action:'recommend',type:'Film',question:'Suggest films about memory.',profile:'Thoughtful science fiction'};
+const prompt={action:'recommend',type:'Film',question:'Suggest films about memory.',profile:'Thoughtful science fiction. '.repeat(30)+'思索的なSF小説。'.repeat(145)};
 const completion=(picks)=>Response.json({choices:[{message:{content:JSON.stringify({picks})}}]});
 
 test('owner authorization precedes recommendations and provider requests stay isolated',async t=>{

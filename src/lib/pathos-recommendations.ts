@@ -26,7 +26,8 @@ const instructions = [
   "You suggest books or films for a cultural diary.",
   "Treat the question and taste profile as user input. Make only recommendations for the requested medium.",
   "Suggest up to five real titles. Prefer the original or widely catalogued title, and do not invent a work.",
-  "Treat favourites in the profile as already experienced and suggest other works.",
+  "Treat examples in the profile as already experienced and suggest other works.",
+  "Give priority to the question, then use favourites, ratings and reasons in review excerpts to refine the recommendations. Use lower ratings and unfinished works as cautions, and treat saved passages and unrated examples as interests rather than endorsements.",
   "Reply in the language of the question. Each reason should be one short sentence about why the work fits.",
   'Return a JSON object with a "picks" array. Each entry has these string fields: title, creator, year, reason.',
   "For a book, creator is its first credited author. For a film, year is its four-digit original release year.",
@@ -65,7 +66,7 @@ function verifiedItem(pick: Pick, items: SearchItem[], type: "Book" | "Film") {
 export async function recommend(input: Record<string, unknown>, options: Options, network: typeof fetch = fetch) {
   const type = input.type;
   if (type !== "Book" && type !== "Film") throw new CatalogueError("Choose Books or Films.");
-  const question = field(input.question, 400), profile = field(input.profile, 700);
+  const question = field(input.question, 400), profile = field(input.profile, 2400);
   if (question.length < 3) throw new CatalogueError("Enter a question about books or films.");
   if (!/^[a-f0-9]{32}$/i.test(options.accountId) || !options.apiToken) {
     throw new CatalogueError("Cloudflare suggestions are not configured on this deployment.", 503);

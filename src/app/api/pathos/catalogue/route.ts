@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     if (active >= 2) throw new CatalogueError("Wait for the current lookup to finish.", 429);
     active++;
     try {
-      const body = await boundedJson(request.body, 4096, 400);
+      const body = await boundedJson(request.body, 16384, 400);
       const tmdbToken = request.headers.get("x-pathos-tmdb") || process.env.PATHOS_TMDB_TOKEN || "";
       const googleKey = request.headers.get("x-pathos-google-books") || process.env.PATHOS_GOOGLE_BOOKS_KEY || "";
       const referrer = (request.headers.get("origin") || new URL(request.url).origin) + "/";

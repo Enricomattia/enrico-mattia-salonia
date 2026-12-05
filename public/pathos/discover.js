@@ -1,4 +1,5 @@
 import { buildHistory, evaluateMatch, sameWork } from './match-engine.mjs';
+import { buildTasteProfile, MAX_TASTE_PROFILE } from './taste-profile.mjs';
 
 const $ = id => document.getElementById(id);
 const button = $('discoverBtn');
@@ -11,13 +12,14 @@ dialog.innerHTML = `<div class="dialog-head"><h2 id="discoveryTitle">Find a book
 <form class="discover-ask" id="discoveryAskForm" hidden>
   <label class="field">Medium<select class="input" id="discoveryAskType"><option value="Book">Books</option><option value="Film">Films</option></select></label>
   <label class="field">What would you like to find?<textarea class="input" id="discoveryQuestion" rows="2" required minlength="3" maxlength="400" placeholder="Suggest three thoughtful films about memory…"></textarea></label>
-  <label class="field">Taste profile (optional)<textarea class="input" id="discoveryTaste" rows="3" maxlength="700" aria-describedby="discoveryShareHelp"></textarea></label>
-  <p class="meta small" id="discoveryShareHelp">When you ask, Πathos sends the question and the taste profile above to Cloudflare.</p>
+  <label class="field">Taste profile (optional)<textarea class="input" id="discoveryTaste" rows="6" maxlength="${MAX_TASTE_PROFILE}" aria-describedby="discoveryShareHelp"></textarea></label>
+  <p class="meta small" id="discoveryShareHelp">Πathos builds this profile on your device from your logged history. It can include excerpts from reviews and saved passages. Edit or clear it before clicking Ask to send the question and the text above to Cloudflare.</p>
   <div><button class="btn primary" type="submit" id="discoveryAsk">Ask</button></div>
 </form>
 <p class="discover-status" id="discoveryStatus" role="status" aria-live="polite"></p><div class="discover-results" id="discoveryResults"></div><div class="discover-preview" id="discoveryPreview" hidden></div>`;
 document.body.append(dialog);
 let request, revision = 0, worker, matching = false, selected, items = [], enabled = false, nextPage = null, searchQuery, asking = false;
+let generatedTaste = '';
 const node = (tag, value, className = '') => {const element = document.createElement(tag);element.textContent = value;if(className)element.className = className;return element;};
 const owner = () => !!window.pathosCanEdit && typeof window.pathosOwnerCatalogue === 'function';
 function cover(item, className) {
@@ -31,26 +33,19 @@ function cover(item, className) {
 function cancel() {revision++;request?.abort();request = null;matching = false;$('discoveryAsk').disabled = false;worker?.postMessage({type:'cancel'});if($('calculateMatch'))$('calculateMatch').disabled = false;}
 function clearPrivate() {
   cancel();worker?.terminate();worker = null;enabled = false;selected = null;items = [];nextPage = null;searchQuery = null;
+  generatedTaste = '';
   $('discoveryAskForm').reset();setMode(false,false);$('discoveryPreview').replaceChildren();dialog.close();
 }
 window.addEventListener('pathos-owner-change', event => {button.hidden = !event.detail.active;if(!event.detail.active)clearPrivate();});
 button.hidden = !owner();
-button.onclick = () => {if(owner()&&!window.pathosArchiveBusy?.()){dialog.showModal();$(asking?'discoveryQuestion':'discoveryQuery').focus();}};
+button.onclick = () => {if(owner()&&!window.pathosArchiveBusy?.()){if(asking)refreshTaste();dialog.showModal();$(asking?'discoveryQuestion':'discoveryQuery').focus();}};
 $('closeDiscovery').onclick = () => dialog.close();dialog.addEventListener('close', () => {cancel();});
 $('discoveryType').onchange = () => {cancel();nextPage = null;selected = null;items = [];results();$('discoveryBookFilters').hidden = $('discoveryType').value==='Film';$('discoveryStatus').textContent = '';$('discoveryQuery').placeholder = $('discoveryType').value==='Film'?'Search a film title…':'Search a title, author or keywords…';};
-function tasteProfile(type) {
-  const {works,experiences} = window.pathosBridge.getArchive();
-  const byId = new Map(works.filter(work => work.type === type).map(work => [work.id,work]));
-  const distinct = new Map();
-  const recent = [...experiences].sort((a,b) => (b.endDate||b.startDate||"").localeCompare(a.endDate||a.startDate||""));
-  for (const experience of recent) {
-    const work = byId.get(experience.workId);
-    if (!work || experience.status === 'planned' || distinct.has(work.id) || !(work.liked || experience.yearFavourite)) continue;
-    const rated = experience.rating !== "" && experience.rating != null && Number.isFinite(Number(experience.rating));
-    distinct.set(work.id,[work.title,work.creator,rated?experience.rating+"/5":""].filter(Boolean).join(" · "));
-    if (distinct.size === 6) break;
-  }
-  return [...distinct.values()].join("\n").slice(0,700);
+function refreshTaste() {
+  const field = $('discoveryTaste');
+  if (field.value !== generatedTaste) return;
+  generatedTaste = buildTasteProfile(window.pathosBridge.getArchive(), $('discoveryAskType').value, window.PathosReview.text);
+  field.value = generatedTaste;
 }
 function setMode(suggestions, focus=true) {
   cancel();asking=suggestions;selected=null;items=[];nextPage=null;searchQuery=null;
@@ -64,12 +59,12 @@ function setMode(suggestions, focus=true) {
 $('discoverSearchMode').onclick=()=>{if(asking)setMode(false);};
 $('discoverAskMode').onclick=()=>{
   if(asking)return;
-  const type=$('discoveryType').value;
-  $('discoveryAskType').value=type;$('discoveryTaste').value=tasteProfile(type);
+  $('discoveryAskType').value=$('discoveryType').value;
+  refreshTaste();
   setMode(true);
 };
 $('discoveryAskType').onchange=()=>{
-  cancel();items=[];selected=null;results();$('discoveryStatus').textContent='';
+  cancel();refreshTaste();items=[];selected=null;results();$('discoveryStatus').textContent='';
 };
 function seenWork(archive, item) {
   const logged=new Set(archive.experiences.map(e=>e.workId));
