@@ -2172,17 +2172,17 @@ async function selectCover(load, edition=false){
   coverTaskRequest=controller;
   coverTaskBusy=true;
   if(edition)$('copyEditionCover').disabled=true;
-  status.textContent='Preparing image…';
+  status.textContent=edition?'Preparing image…':'Storing image…';
   const timeout=setTimeout(()=>controller.abort(),15000);
   try{
     const url=await load(controller.signal);
     if(revision!==coverTaskRevision||!$('entryDialog').open||!window.pathosCanEdit||field.value!==previous)return false;
     field.value=url;
     if(edition)renderEditionPreview();else renderExperienceCover();
-    status.textContent='Image ready. Save to include it in your archive and backups.';
+    status.textContent=edition?'Image ready. Save to include it in your archive and backups.':'Image ready. Save to keep it with this experience and in backups.';
     return true;
   }catch{
-    if(revision===coverTaskRevision)status.textContent='Could not save a copy. Try again or choose an image file.';
+    if(revision===coverTaskRevision)status.textContent=edition?'Could not save a copy. Try again or choose an image file.':'Could not store that image. Upload your own image or try again.';
     return false;
   }finally{
     clearTimeout(timeout);
