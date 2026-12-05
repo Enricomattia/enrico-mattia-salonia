@@ -94,6 +94,94 @@ async function backup(page){
   return JSON.parse(Buffer.concat(chunks).toString());
 }
 async function run(name,fn){await fn();console.log('PASS '+name);}
+async function checkYearFavourites(page){
+  const before=await archive(page);
+  const personalMode=(await page.url()).includes('/pathos-personal/');
+  const year=await page.evaluate(()=>currentYear()),earlier=String(Number(year)-1);
+  const archiveFixture=copy(fixture);
+  const reading=archiveFixture.experiences[0];
+  archiveFixture.works[0].liked=false;
+  Object.assign(reading,{startDate:earlier+'-12-29',endDate:year+'-01-02',rating:3});
+  archiveFixture.experiences.push({...copy(reading),id:'earlier-reading',startDate:earlier+'-09-10',endDate:earlier+'-10-01',yearFavourite:true,edition:{...reading.edition,cover:pixel+'#earlier'}});
+  await restore(page,archiveFixture);
+  const editor=page.locator("#entryDialog");
+  const checkbox=editor.locator("[name=yearFavourite]");
+  const endDate=editor.locator("[name=endDate]");
+  const shelf=page.locator("#yearFavouritesSection");
+  const editReading=async()=>{
+    await page.evaluate(()=>openExperiencePage('reading-1'));
+    await page.locator('#experience-reading-1 .experience-edit').click();
+  };
+  const saveEntry=async()=>{
+    await editor.locator('button[type="submit"]').click();
+    await editor.waitFor({state:'hidden'});
+    await saved(page);
+    if(!personalMode)await page.waitForFunction(()=>document.querySelector('.pathos-sync-status').textContent==='Saved online');
+  };
+  await editReading();
+  assert.equal(await checkbox.getAttribute('disabled'),null);
+  assert.equal(await editor.getByRole('checkbox',{name:'Favourite of '+year}).count(),1);
+  await checkbox.check();
+  await editor.locator('#cancelBtn').click();
+  assert.equal((await archive(page)).experiences[0].yearFavourite,undefined);
+  await editReading();
+  await checkbox.check();
+  await editor.locator('[name=status]').selectOption('planned');
+  assert.equal(await checkbox.isVisible(),false);
+  await editor.locator('[name=status]').selectOption('completed');
+  assert.equal(await checkbox.isChecked(),true);
+  if(personalMode)await page.context().setOffline(true);
+  await saveEntry();
+  const exported=await backup(page);
+  assert.equal(exported.experiences[0].yearFavourite,true);
+  assert.equal(exported.experiences[0].rating,3);
+  assert.equal(exported.experiences[0].edition.isbn,reading.edition.isbn);
+  assert.equal(exported.works[0].liked,false);
+  await page.reload();
+  await page.waitForFunction(()=>window.pathosCanEdit&&db.experiences[0]?.yearFavourite===true);
+  await navigatePage(page,'insights');
+  await page.locator('#insightPeriod [data-period="'+year+'"]').click();
+  assert.equal(await shelf.getByRole('heading').innerText(),'Favourites of '+year);
+  assert.deepEqual(await shelf.locator('[data-exp]').evaluateAll(nodes=>nodes.map(el=>el.dataset.exp)),['reading-1']);
+  await shelf.getByRole('button').click();
+  assert.equal(await page.locator('#experience-reading-1').getByText('Favourite of '+year,{exact:true}).isVisible(),true);
+  await page.locator('#addAgain').click();
+  assert.equal(await checkbox.isVisible(),false);
+  await endDate.fill(year+'-02-01');
+  assert.equal(await checkbox.isChecked(),false);
+  await editor.locator('#cancelBtn').click();
+  await page.locator('#insightOtherYear').selectOption(earlier);
+  assert.equal(await shelf.getByRole('heading').innerText(),'Favourites of '+earlier);
+  assert.equal(await shelf.locator('[data-exp=earlier-reading] img').getAttribute('src'),pixel+'#earlier');
+  assert.equal(await page.locator('#insightHeadline').innerText(),'1 experience');
+  const viewport=page.viewportSize();
+  await page.setViewportSize({width:320,height:780});
+  assert(await page.locator('#insightPeriod').evaluate(el=>Array.from(el.children).every(child=>child.getBoundingClientRect().right<=innerWidth)));
+  assert.equal(await shelf.getByRole('button').isVisible(),true);
+  await page.setViewportSize(viewport);
+  await page.locator('#insightPeriod [data-period=all]').click();
+  assert.equal(await shelf.isVisible(),false);
+  await editReading();
+  await endDate.fill(earlier+'-12-31');
+  assert.equal(await editor.getByRole('checkbox',{name:'Favourite of '+earlier}).isChecked(),true);
+  await saveEntry();
+  await page.locator('#insightOtherYear').selectOption(earlier);
+  assert.equal(await shelf.locator('[data-exp]').count(),2);
+  await editReading();
+  await checkbox.uncheck();
+  await saveEntry();
+  assert.equal(await shelf.locator('[data-exp]').count(),1);
+  await page.locator('#addBtn').click();
+  await editor.locator('[name=type]').selectOption('Film');
+  await editor.locator('[name=title]').fill('A new favourite film');
+  await endDate.fill(earlier+'-06-05');
+  await checkbox.check();
+  await saveEntry();
+  assert.equal(await shelf.getByRole('button',{name:/Open A new favourite film/}).count(),1);
+  if(personalMode)await page.context().setOffline(false);
+  await page.evaluate(()=>insightPeriod=null);
+  await restore(page,before);
+}
 async function checkEditionCoverCopy(page){
   const remote='https://edition-copy.example/barone.jpg';
   const before=await archive(page);
@@ -345,6 +433,7 @@ async function checkArchiveViews(page){
     await ctx.setOffline(false);
   });
   await run('Personal copies an exact cover and shows one cover per work page',()=>checkEditionCoverCopy(page));
+  await run('Yearly favourites preserve editions and ratings, follow dates, and persist offline',()=>checkYearFavourites(page));
   await run('Timeline navigation, retained reviews/passages, mobile/touch and exact-edition covers',()=>checkArchiveViews(page));
   await run('official-page image suggestions preserve records until Save, protect manual covers and fail safely offline',async()=>{
     const eventUrl='https://venue.example/events/ka-in/',image1='https://images.example/production-01.png',image2='https://images.example/production-02.png';
@@ -397,6 +486,7 @@ async function checkArchiveViews(page){
     const updateFixture=copy(fixture);
     updateFixture.works[0].genres=['Fiction, general'];
     Object.assign(updateFixture.experiences[0].edition,{series:'Nuovi Coralli',seriesNumber:'15'});
+    updateFixture.experiences[0].yearFavourite=true;
     updateFixture.works.push({id:'update-film',title:'Update language test',type:'Film'});
     updateFixture.experiences.push({id:'update-watch',workId:'update-film',viewingLanguage:'Italian',venue:'Update cinema',status:'completed',rating:'',quotes:[]});
     updateFixture.experiences.at(-1).review='A **formatted** review survives the update.';
@@ -512,6 +602,14 @@ async function checkArchiveViews(page){
     assert.equal(await guest.locator('.experience-edit').isVisible(),false);
     await guest.locator('#closeWorkDialog').click();
     await guest.evaluate(()=>{
+      db.experiences[0].yearFavourite=true;
+      showView('insights');
+      openExperiencePage(db.experiences[0].id);
+    });
+    assert.equal(await guest.locator('#yearFavourites [data-exp]').count(),0,'Guests see no yearly picks');
+    assert.equal(await guest.locator('#workDialogBody .pill').filter({hasText:'Favourite of'}).count(),0);
+    await guest.locator('#closeWorkDialog').click();
+    await guest.evaluate(()=>{
       db.works.push({id:'empty-work',type:'Book',title:'Empty work'});
       openWork('empty-work');
     });
@@ -524,6 +622,7 @@ async function checkArchiveViews(page){
     const owner=await observe(await hosted.newPage());await owner.goto(origin+'/pathos/app.html');
     await owner.waitForFunction(()=>window.pathosCanEdit);
     await checkEditionCoverCopy(owner);
+    await checkYearFavourites(owner);
     await checkReviewFormatting(owner,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS});
     await checkNavigation(owner,process.env.PATHOS_UI_SCREENSHOTS);
     await checkEntryDetails(owner,{backup,restore});
