@@ -251,6 +251,14 @@ In both apps, open **Exact book edition** and select **Save a copy** beside an e
 
 The work page shows one cover in its header and keeps each reading’s metadata, reviews and passages below it. Shell v43 stages the updated Personal interface through **Update / Later**, with the same IndexedDB schema and manifest.
 
+### Cloudflare recommendations pilot
+
+The hosted owner can open **Find a work → Ask for suggestions**, choose books or films, and ask a question. The editable taste profile starts with a few relevant favourites when available. It includes titles, creators and ratings from past entries, with no review or passage text. The form shows which fields go to Cloudflare. Results use catalogue artwork and carry a short reason. **Add to Planned** opens the normal entry form. The existing Save action records the entry.
+
+The **recommend** action in the existing authenticated catalogue route sends the medium, question and previewed taste text to Gemma 4 on Cloudflare Workers AI. The server verifies model proposals against the catalogue and discards unverified or ambiguous titles. The browser hides works already logged or planned. Recommendations stay in memory and requests are bounded and cancelable. The hosted public archive and Personal continue to use their existing interfaces and data paths.
+
+For a live preview, configure **PATHOS_CLOUDFLARE_ACCOUNT_ID** and **PATHOS_CLOUDFLARE_API_TOKEN** as server-only variables on Netlify. Use a Cloudflare Workers Free account to have requests stop at its free daily quota. Film verification uses the already configured TMDB token. With the Cloudflare variables absent, Ask shows a setup message. The normal catalogue search remains available. The feature makes no schema or publication changes.
+
 ### Yearly favourites (shell v44)
 
 In both apps, **Favourite of [year]** in the entry editor applies to one dated experience. The finish date supplies the year, with the start date as a fallback. Planned or undated entries do not appear in the shelf. An existing pick is retained if its date is temporarily absent or its status is planned. The pick follows a corrected date. A new repeat starts with its own unchecked choice. Save and Cancel follow the normal entry workflow.

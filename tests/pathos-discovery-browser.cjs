@@ -10,6 +10,7 @@ const server=http.createServer(async(req,res)=>{
  }catch{res.writeHead(404).end();}
 });
 const item={provider:'openlibrary',id:'/works/OL123W',type:'Book',title:'An unfamiliar book',creator:'A new author',year:'2024',cover:'',genres:['Fiction','Memory'],description:'An intimate novel about family relationships, memory and emotional life, told in reflective, contemplative prose. '.repeat(2),sourceUrl:'https://openlibrary.org/works/OL123W'};
+const recommended={...item,id:'/works/OL456W',title:'A catalogue-verified book',sourceUrl:'https://openlibrary.org/works/OL456W',recommendationReason:'<img src=x onerror=alert(1)> A quiet story about memory.'};
 const fixture={schemaVersion:6,works:Array.from({length:6},(_,i)=>({id:'work-'+i,title:'Past work '+i,creator:'Past author',type:i%2?'Book':'Film',sourceMetadata:{genres:i<3?['Fiction','Memory']:['Technical reference']}})),experiences:Array.from({length:6},(_,i)=>({id:'exp-'+i,workId:'work-'+i,status:'completed',rating:i<3?5:1,review:i<3?'An intimate story about relationships, memory, reflective prose and emotional life.':'I disliked this dry technical reference about tax, legal compliance, database procedures and accounting.',isPublic:false,quotes:[{id:'q-'+i,text:'Private passage, must not be used for matching'}],edition:i%2?{isbn:'9780140328721',cover:'data:image/png;base64,private-cover'}:null}))};
 let browser,context,origin;
 const errors=[],apiCalls=[];
@@ -23,6 +24,11 @@ const moduleText=`export function createClient(){return {auth:{getUser:async()=>
  await context.route('**/api/pathos/catalogue',async route=>{
   const request=route.request(),body=request.postDataJSON();apiCalls.push({body,headers:request.headers()});
   assert.equal(request.headers().authorization,'Bearer synthetic-owner-access-token');
+  if(body.action==='recommend'){
+    assert.deepEqual(body,{action:'recommend',type:'Book',question:'Find me a quiet book about memory.',profile:'Selected taste only'});
+    return route.fulfill({json:{items:[item,recommended]}});
+  }
+  if(body.id===recommended.id)return route.fulfill({json:{item:recommended}});
   assert(!request.postData().includes('Past work')&&!request.postData().includes('Private passage')&&!request.postData().includes('An intimate story'));
   if(body.action==='check')return route.fulfill({json:{ok:true}});
   if(body.action==='search')return route.fulfill({json:{items:[body.type==='Film'?{...item,provider:'tmdb',id:'11',type:'Film',title:'An unfamiliar film',sourceUrl:'https://www.themoviedb.org/movie/11'}:item]}});
@@ -100,7 +106,29 @@ const moduleText=`export function createClient(){return {auth:{getUser:async()=>
  assert.equal(await page.evaluate(()=>JSON.stringify(window.pathosBridge.getArchive())),before,'Opening the plan form does not save');
  await page.locator('#entryForm button[type="submit"]').click();await page.waitForFunction(()=>window.__cloud.experiences.length===7);
  const saved=await page.evaluate(()=>window.__cloud);assert.deepEqual(saved.experiences.slice(0,6),JSON.parse(before).experiences);assert.equal(saved.experiences[6].status,'planned');assert.equal(saved.works[6].external.openlibraryKey,item.id);
- await page.locator('#discoverBtn').click();await page.locator('#discoveryType').selectOption('Film');await page.locator('#discoveryQuery').fill('A film');await page.locator('#discoveryForm button').click();await page.locator('.discover-result').click();
+ await page.locator('#discoverBtn').click();
+ const callsBeforeAsk=apiCalls.length;
+ await page.getByRole('button',{name:'Ask for suggestions',exact:true}).click();
+ assert.equal(apiCalls.length,callsBeforeAsk,'Opening suggestions should not send data');
+ await page.getByLabel('What would you like to find?').fill('Find me a quiet book about memory.');
+ await page.getByLabel('Taste profile (optional)').fill('Selected taste only');
+ await page.getByRole('button',{name:'Ask',exact:true}).click();
+ await page.locator('.discover-recommendation').waitFor();
+ assert.equal(await page.locator('.discover-recommendation').count(),1,'The newly planned book is omitted');
+ assert.equal(await page.locator('.discover-recommendation-title').textContent(),recommended.title);
+ assert.equal(await page.locator('.discover-reason').textContent(),recommended.recommendationReason);
+ assert.equal(await page.locator('.discover-reason img').count(),0,'The model reply is rendered as text');
+ const afterAsk=await page.evaluate(()=>JSON.stringify(window.pathosBridge.getArchive()));
+ assert.deepEqual(JSON.parse(afterAsk).experiences.length,7);
+ await page.locator('.discover-recommendation').getByRole('button',{name:'Add to Planned',exact:true}).click();
+ await page.locator('#entryDialog[open]').waitFor();
+ assert.equal(await page.locator('#entryForm [name=title]').inputValue(),recommended.title);
+ assert.equal(await page.locator('#entryForm [name=status]').inputValue(),'planned');
+ assert.equal(await page.evaluate(()=>JSON.stringify(window.pathosBridge.getArchive())),afterAsk);
+ await page.locator('#cancelBtn').click();
+ await page.locator('#discoverBtn').click();
+ await page.getByRole('button',{name:'Catalogue search',exact:true}).click();
+ await page.locator('#discoveryType').selectOption('Film');await page.locator('#discoveryQuery').fill('A film');await page.locator('#discoveryForm button').click();await page.locator('.discover-result').click();
  await page.locator('#calculateMatch').waitFor();assert(await page.locator('.discover-credits').innerText().then(t=>t.includes('Catalogue')));
  await page.locator('#closeDiscovery').click();
  for(const width of [320,390]){

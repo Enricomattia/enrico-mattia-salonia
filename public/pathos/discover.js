@@ -1,15 +1,23 @@
-import { buildHistory, evaluateMatch } from './match-engine.mjs';
+import { buildHistory, evaluateMatch, sameWork } from './match-engine.mjs';
 
 const $ = id => document.getElementById(id);
 const button = $('discoverBtn');
 const dialog = document.createElement('dialog');dialog.id = 'discoveryDialog';dialog.className = 'discover-dialog';
 dialog.setAttribute('aria-labelledby', 'discoveryTitle');
 dialog.innerHTML = `<div class="dialog-head"><h2 id="discoveryTitle">Find a book or film</h2><button type="button" class="icon-btn" id="closeDiscovery" aria-label="Close search">×</button></div>
+<div class="discover-modes" role="group" aria-label="Find a work"><button class="btn" type="button" id="discoverSearchMode" aria-pressed="true">Catalogue search</button><button class="btn" type="button" id="discoverAskMode" aria-pressed="false">Ask for suggestions</button></div>
 <form class="discover-search" id="discoveryForm"><select class="input" id="discoveryType" aria-label="Medium"><option value="Book">Books</option><option value="Film">Films</option></select><input class="input" id="discoveryQuery" aria-label="Title, author or keywords" placeholder="Search a title, author or keywords…" required minlength="2" maxlength="120" autocomplete="off"><button class="btn primary" type="submit">Search</button></form>
 <div class="discover-book-filters" id="discoveryBookFilters"><label>Language<select class="input" id="discoveryLanguage"><option value="">Any language</option><option value="ita">Italian</option><option value="eng">English</option><option value="fre">French</option><option value="ger">German</option><option value="spa">Spanish</option></select></label><label>Publisher<input class="input" id="discoveryPublisher" maxlength="120" placeholder="e.g. Einaudi"></label></div>
+<form class="discover-ask" id="discoveryAskForm" hidden>
+  <label class="field">Medium<select class="input" id="discoveryAskType"><option value="Book">Books</option><option value="Film">Films</option></select></label>
+  <label class="field">What would you like to find?<textarea class="input" id="discoveryQuestion" rows="2" required minlength="3" maxlength="400" placeholder="Suggest three thoughtful films about memory…"></textarea></label>
+  <label class="field">Taste profile (optional)<textarea class="input" id="discoveryTaste" rows="3" maxlength="700" aria-describedby="discoveryShareHelp"></textarea></label>
+  <p class="meta small" id="discoveryShareHelp">When you ask, Πathos sends the question and the taste profile above to Cloudflare.</p>
+  <div><button class="btn primary" type="submit" id="discoveryAsk">Ask</button></div>
+</form>
 <p class="discover-status" id="discoveryStatus" role="status" aria-live="polite"></p><div class="discover-results" id="discoveryResults"></div><div class="discover-preview" id="discoveryPreview" hidden></div>`;
 document.body.append(dialog);
-let request, revision = 0, worker, matching = false, selected, items = [], enabled = false, nextPage = null, searchQuery;
+let request, revision = 0, worker, matching = false, selected, items = [], enabled = false, nextPage = null, searchQuery, asking = false;
 const node = (tag, value, className = '') => {const element = document.createElement(tag);element.textContent = value;if(className)element.className = className;return element;};
 const owner = () => !!window.pathosCanEdit && typeof window.pathosOwnerCatalogue === 'function';
 function cover(item, className) {
@@ -20,22 +28,92 @@ function cover(item, className) {
   }
   return box;
 }
-function cancel() {revision++;request?.abort();request = null;matching = false;worker?.postMessage({type:'cancel'});if($('calculateMatch'))$('calculateMatch').disabled = false;}
+function cancel() {revision++;request?.abort();request = null;matching = false;$('discoveryAsk').disabled = false;worker?.postMessage({type:'cancel'});if($('calculateMatch'))$('calculateMatch').disabled = false;}
 function clearPrivate() {
   cancel();worker?.terminate();worker = null;enabled = false;selected = null;items = [];nextPage = null;searchQuery = null;
-  $('discoveryResults').replaceChildren();$('discoveryPreview').replaceChildren();$('discoveryStatus').textContent = '';dialog.close();
+  $('discoveryAskForm').reset();setMode(false,false);$('discoveryPreview').replaceChildren();dialog.close();
 }
 window.addEventListener('pathos-owner-change', event => {button.hidden = !event.detail.active;if(!event.detail.active)clearPrivate();});
 button.hidden = !owner();
-button.onclick = () => {if(owner()&&!window.pathosArchiveBusy?.()){dialog.showModal();$('discoveryQuery').focus();}};
+button.onclick = () => {if(owner()&&!window.pathosArchiveBusy?.()){dialog.showModal();$(asking?'discoveryQuestion':'discoveryQuery').focus();}};
 $('closeDiscovery').onclick = () => dialog.close();dialog.addEventListener('close', () => {cancel();});
 $('discoveryType').onchange = () => {cancel();nextPage = null;selected = null;items = [];results();$('discoveryBookFilters').hidden = $('discoveryType').value==='Film';$('discoveryStatus').textContent = '';$('discoveryQuery').placeholder = $('discoveryType').value==='Film'?'Search a film title…':'Search a title, author or keywords…';};
+function tasteProfile(type) {
+  const {works,experiences} = window.pathosBridge.getArchive();
+  const byId = new Map(works.filter(work => work.type === type).map(work => [work.id,work]));
+  const distinct = new Map();
+  const recent = [...experiences].sort((a,b) => (b.endDate||b.startDate||"").localeCompare(a.endDate||a.startDate||""));
+  for (const experience of recent) {
+    const work = byId.get(experience.workId);
+    if (!work || experience.status === 'planned' || distinct.has(work.id) || !(work.liked || experience.yearFavourite)) continue;
+    const rated = experience.rating !== "" && experience.rating != null && Number.isFinite(Number(experience.rating));
+    distinct.set(work.id,[work.title,work.creator,rated?experience.rating+"/5":""].filter(Boolean).join(" · "));
+    if (distinct.size === 6) break;
+  }
+  return [...distinct.values()].join("\n").slice(0,700);
+}
+function setMode(suggestions, focus=true) {
+  cancel();asking=suggestions;selected=null;items=[];nextPage=null;searchQuery=null;
+  $('discoverSearchMode').setAttribute('aria-pressed',String(!asking));
+  $('discoverAskMode').setAttribute('aria-pressed',String(asking));
+  $('discoveryForm').hidden=asking;$('discoveryAskForm').hidden=!asking;
+  $('discoveryBookFilters').hidden=asking||$('discoveryType').value==='Film';
+  $('discoveryStatus').textContent='';results();
+  if(focus)$(asking?'discoveryQuestion':'discoveryQuery').focus();
+}
+$('discoverSearchMode').onclick=()=>{if(asking)setMode(false);};
+$('discoverAskMode').onclick=()=>{
+  if(asking)return;
+  const type=$('discoveryType').value;
+  $('discoveryAskType').value=type;$('discoveryTaste').value=tasteProfile(type);
+  setMode(true);
+};
+$('discoveryAskType').onchange=()=>{
+  cancel();items=[];selected=null;results();$('discoveryStatus').textContent='';
+};
+function seenWork(archive, item) {
+  const logged=new Set(archive.experiences.map(e=>e.workId));
+  return archive.works.some(work=>logged.has(work.id)&&work.type===item.type&&(
+    (item.provider==='tmdb'&&String(work.external?.tmdb)===item.id) ||
+    ((item.type!=='Film'||!work.year||!item.year||String(work.year)===String(item.year)) &&
+      [work.title,...(work.aliases||[])].some(title=>sameWork({...work,title},item)))
+  ));
+}
+$('discoveryAskForm').onsubmit = async event => {
+  event.preventDefault();
+  if(!owner()||!asking)return;
+  if(!navigator.onLine){$('discoveryStatus').textContent='Suggestions need an internet connection.';return;}
+  cancel();const current=revision;request=new AbortController();items=[];selected=null;nextPage=null;results();
+  $('discoveryAsk').disabled=true;$('discoveryStatus').textContent='Finding suggestions and checking the catalogue…';
+  try {
+    const response=await window.pathosOwnerCatalogue({
+      action:'recommend',type:$('discoveryAskType').value,question:$('discoveryQuestion').value.trim(),profile:$('discoveryTaste').value.trim(),
+    },request.signal);
+    if(current!==revision||!owner()||!asking)return;
+    const archive=window.pathosBridge.getArchive();
+    items=response.items.filter(item=>!seenWork(archive,item)).slice(0,3);
+    results();
+    $('discoveryStatus').textContent=items.length?'':'No new suggestions matched the catalogue. Try a different question.';
+  }catch(error){
+    if(current===revision&&error.name!=='AbortError')$('discoveryStatus').textContent=error.message;
+  }finally{
+    if(current===revision)$('discoveryAsk').disabled=false;
+  }
+};
 function results() {
   $('discoveryResults').replaceChildren();$('discoveryResults').hidden = false;$('discoveryPreview').hidden = true;
   for (const item of items) {
-    const entry = node('button', '', 'discover-result');entry.type = 'button';
-    const details = node('span', '');details.append(node('strong',item.title),node('span',[item.creator,item.year||item.suggestedEdition?.publishYear,item.suggestedEdition?.publisher,item.suggestedEdition?.language,item.provider==='googlebooks'?'Google Books':item.provider==='openlibrary'?'Open Library':'TMDB'].filter(Boolean).join(' · '),'meta'));
-    entry.append(cover(item,'discover-thumb'),details);entry.onclick = () => preview(item);$('discoveryResults').append(entry);
+    const entry = node(asking?'article':'button', '', asking?'discover-result discover-recommendation':'discover-result');
+    const details = node('span','');
+    const meta = node('span',[item.creator,item.year||item.suggestedEdition?.publishYear,item.suggestedEdition?.publisher,item.suggestedEdition?.language,item.provider==='googlebooks'?'Google Books':item.provider==='openlibrary'?'Open Library':'TMDB'].filter(Boolean).join(' · '),'meta');
+    if(asking){
+      const title=node('button',item.title,'view-link discover-recommendation-title');title.type='button';title.onclick=()=>preview(item);
+      const add=node('button','Add to Planned','btn');add.type='button';add.onclick=()=>preview(item,true);
+      details.append(title,meta,node('span',item.recommendationReason,'discover-reason'),add);
+    }else{
+      entry.type='button';entry.onclick=()=>preview(item);details.append(node('strong',item.title),meta);
+    }
+    entry.append(cover(item,'discover-thumb'),details);$('discoveryResults').append(entry);
   }
   if(nextPage!==null){const more=node('button','More results','btn');more.type='button';more.onclick=()=>search(nextPage);$('discoveryResults').append(more);}
 }
@@ -48,12 +126,13 @@ async function search(page) {
     if(current!==revision||!owner())return;items = page?[...items,...response.items.filter(item=>!items.some(old=>old.id===item.id&&old.provider===item.provider))]:response.items;nextPage=response.nextPage??null;results();$('discoveryStatus').textContent = response.warnings?.join(' ')||(items.length ? '' : 'No matches. Try another title or author.');
   } catch(error) {if(current===revision&&error.name!=='AbortError')$('discoveryStatus').textContent = error.message;}
 }
-async function preview(item) {
+async function preview(item, plan=false) {
   if(!owner())return;cancel();const current = revision;request = new AbortController();$('discoveryStatus').textContent = 'Loading preview…';
   try {
     const response = await window.pathosOwnerCatalogue({action:'detail',type:item.type,id:item.id,provider:item.provider},request.signal);
     if(current!==revision||!owner())return;
     selected = {...item,...response.item,title:item.title||response.item.title,aliases:[...(item.aliases||[]),...(response.item.title!==item.title?[response.item.title]:[])].filter(Boolean),creator:response.item.creator||item.creator,year:response.item.year||item.year};
+    if(plan){dialog.close();window.pathosBridge.openCatalogueEntry(selected,'planned');return;}
     renderPreview();$('discoveryStatus').textContent = '';
     if(enabled)void match();
   } catch(error) {if(current===revision&&error.name!=='AbortError')$('discoveryStatus').textContent = error.message;}
@@ -66,6 +145,7 @@ function renderPreview() {
   const source = node('a',item.provider==='openlibrary'?'Open Library ↗':item.provider==='googlebooks'?'Google Books ↗':'TMDB ↗','source-link');source.href = item.sourceUrl;source.target = '_blank';source.rel = 'noopener noreferrer';details.append(source);
   if(item.type==='Book')details.append(node('p',item.provider==='googlebooks'?'Edition preview. Confirm that this is your copy when logging.':'Work preview. Choose your exact edition when logging.','meta small'));
   top.append(cover(item,'discover-cover'),details);box.append(top);
+  if(item.recommendationReason)box.append(node('p',item.recommendationReason,'discover-reason'));
   box.append(node('p',item.description||'No description is available for this work. Match confidence may be low.','discover-description'));
   if(item.genres.length)box.append(node('p',item.genres.slice(0,6).join(' · '),'meta'));
   const actions = node('div','','discover-actions');
