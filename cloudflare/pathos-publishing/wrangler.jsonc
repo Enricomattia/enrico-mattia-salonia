@@ -24,7 +24,7 @@
       "workers_dev": true,
       "preview_urls": false,
       "vars": {
-        "PATHOS_APP_ORIGIN": "https://deploy-preview-52--astonishing-choux-4647df.netlify.app"
+        "PATHOS_APP_ORIGIN": "https://deploy-preview-53--astonishing-choux-4647df.netlify.app"
       },
       "d1_databases": [
         {

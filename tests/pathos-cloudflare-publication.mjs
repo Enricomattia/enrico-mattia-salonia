@@ -29,7 +29,7 @@ const snapshot=projectArchive(archive,['public-entry'],{title:'Synthetic public 
 
 test('the preview app only accepts a preview Worker and the production app only accepts a production Worker',()=>{
   const production='https://enricomattiasalonia.com';
-  const preview='https://deploy-preview-52--astonishing-choux-4647df.netlify.app';
+  const preview='https://deploy-preview-53--astonishing-choux-4647df.netlify.app';
   const prodWorker='https://pathos-publishing.example.workers.dev';
   const previewWorker='https://pathos-publishing-preview.example.workers.dev';
   assert.equal(cloudflareOrigin(prodWorker,production),prodWorker);
