@@ -12,7 +12,7 @@ async function checkEntryRecall(page,{backup,restore,outputDirectory}){
  ],experiences:[
   {id:'recall-reading',workId:'recall-book',status:'in-progress',startDate:'2026-01-01',edition:{isbn:'9780140328721',source:'manual'},quotes:[{id:'recall-quote',text:'Keep this passage',note:'p. 3',featured:false}]},
   {id:'recall-language',workId:'recall-edition',status:'completed',endDate:'2026-02-01',edition:{publisher:'Exact publisher',language:'Klingon'}},
-  {id:'recall-first',workId:'recall-film',status:'completed',endDate:'2026-03-01',venue,viewingLanguage:'English'},
+  {id:'recall-first',workId:'recall-film',status:'completed',endDate:'2026-03-01',venue,viewingLanguage:'English, kor; english'},
   {id:'recall-repeat',workId:'recall-film',status:'completed',endDate:'2026-04-01',venue:' cinema lumière,  sala 2 ',viewingLanguage:'eng'},
   {id:'recall-old',workId:'recall-film',status:'completed',endDate:'2025-03-01',venue,viewingLanguage:'Italian'},
   {id:'recall-planned',workId:'recall-film',status:'planned',venue,viewingLanguage:'English'},
@@ -49,8 +49,14 @@ async function checkEntryRecall(page,{backup,restore,outputDirectory}){
  await field('status').selectOption('completed');await field('venue').fill('Lumi');
  await page.locator('[data-suggestions="venues"] button').filter({hasText:venue}).click();assert.equal(await field('venue').inputValue(),venue,'Commas in venues remain part of one value');
  await field('viewingLanguage').fill('Kli');await field('viewingLanguage').press('ArrowDown');await page.keyboard.press('Enter');assert.equal(await field('viewingLanguage').inputValue(),'Klingon','Book languages also appear for films');
- await field('viewingLanguage').fill(' english ');await field('venue').fill(' cinema lumière,  sala 2 ');await submit();
- const added=await page.evaluate(()=>db.experiences.at(-1));assert.equal(added.venue,venue);assert.equal(added.viewingLanguage,'English');
+ await field('viewingLanguage').fill(' english , Kor');
+ await page.locator('#viewingLanguageField').getByRole('button',{name:'Korean',exact:true}).click();
+ assert.equal(await field('viewingLanguage').inputValue(),'english, Korean');
+ await field('viewingLanguage').fill(' english, Korean; ko ');await field('venue').fill(' cinema lumière,  sala 2 ');await submit();
+ const added=await page.evaluate(()=>db.experiences.at(-1));assert.equal(added.venue,venue);assert.equal(added.viewingLanguage,'English, Korean');
+ await page.evaluate(id=>openExperiencePage(id),added.id);
+ assert.match(await page.locator('.experience-language').innerText(),/English, Korean/);
+ await page.locator('#closeWorkDialog').click();
  await page.evaluate(()=>openEntryDialog());await field('venue').fill('Cancelled venue');await page.locator('#cancelBtn').click();
  await page.evaluate(()=>openEntryDialog());await field('venue').fill('Cancelled');assert.equal(await page.locator('[data-suggestions="venues"] button').count(),0);await page.locator('#cancelBtn').click();
  await page.evaluate(()=>openExperience('recall-language'));await page.locator('#bookEditionDetails>summary').evaluate(el=>el.parentElement.open=true);
@@ -58,6 +64,9 @@ async function checkEntryRecall(page,{backup,restore,outputDirectory}){
  await page.evaluate(()=>{showView('insights');insightPeriod='2026';renderInsights();});
  await page.locator('#languageStatsMedium').selectOption('Film');await page.locator('#venueStatsMedium').selectOption('Film');
  const english=page.locator('#languageStats button').filter({hasText:'English'}),cinema=page.locator('#venueStats button').filter({hasText:venue});
+ const korean=page.locator('#languageStats button').filter({hasText:'Korean'});
+ assert.equal(await korean.innerText(),'Korean · 2');
+ await korean.click();assert.equal(await page.locator('#insightDialogList [data-exp]').count(),2);await page.locator('#closeInsightDialog').click();
  assert.equal(await english.innerText(),'English · 3');assert.equal(await cinema.innerText(),venue+' · 3','Counts include repeat films, group spelling variants and omit planned/other-year/theatre entries');
  await cinema.click();assert.equal(await page.locator('#insightDialogList [data-exp]').count(),3);assert.match(await page.locator('#insightDialogTitle').innerText(),/Film.*Venue/);await page.locator('#closeInsightDialog').click();
  await english.focus();await page.keyboard.press('Enter');assert.equal(await page.locator('#insightDialogList [data-exp]').count(),3);await page.locator('#closeInsightDialog').click();

@@ -1,15 +1,65 @@
 const assert=require('node:assert/strict');
 async function checkEntryImprovements(page,{backup,restore}){
  const original=await page.evaluate(()=>JSON.parse(JSON.stringify(db))),hosted=page.url().includes('/pathos/');
- const fixture={schemaVersion:6,works:[{id:'vocab-book',title:'Vocabulary book',type:'Book',liked:true}],experiences:[
+ const fixture={schemaVersion:6,works:[
+  {id:'vocab-book',title:'Vocabulary book',type:'Book',creator:'Cesare Pavese',liked:true},
+  {id:'name-variant',title:'Variant book',type:'Book',creator:'Pavese, Cesare.'},
+  {id:'initial-variant',title:'Initial variant',type:'Book',creator:'C. Pavese'},
+  {id:'different-author',title:'Different author',type:'Book',creator:'Lorenzo Pavese'}
+ ],experiences:[
   {id:'vocab-first',workId:'vocab-book',status:'completed',endDate:'2026-01-01',tags:['Rome','art'],moods:['Reflective'],rating:4,review:'First reading',quotes:[]},
-  {id:'vocab-second',workId:'vocab-book',status:'completed',endDate:'2026-02-01',tags:['Art'],moods:['reflective','dark'],rating:5,review:'Second reading',quotes:[]}
+  {id:'vocab-second',workId:'vocab-book',status:'completed',endDate:'2026-02-01',tags:['Art'],moods:['reflective','dark'],rating:5,review:'Second reading',quotes:[]},
+  {id:'variant-reading',workId:'name-variant',status:'completed',rating:'',quotes:[]},
+  {id:'initial-reading',workId:'initial-variant',status:'completed',rating:'0',quotes:[],isPublic:false,edition:{isbn:'9780140328721',publisher:'Recorded publisher'}},
+  {id:'different-reading',workId:'different-author',status:'completed',rating:4.25,quotes:[]}
  ]};
  await page.evaluate(async value=>{db=migrateDatabase(value).database;await saveDb();showView('library');},fixture);
  assert.equal(await page.locator('#libraryTagFilter option').count(),3,'Case variants share one vocabulary term');
  await page.locator('#libraryAdvanced>summary').click();await page.locator('#libraryTagFilter').selectOption('Rome');await page.locator('#libraryMoodFilter').selectOption('dark');
  assert.equal(await page.locator('#libraryGrid .work-card').count(),0,'Filters must match the same experience');
  await page.locator('#libraryMoodFilter').selectOption('Reflective');assert.equal(await page.locator('#libraryGrid .work-card').count(),1);
+ const rating=page.getByRole('combobox',{name:'Rating',exact:true});
+ const cards=page.locator('#libraryGrid .work-card');
+ const visibleTitles=()=>cards.locator('h3').allTextContents();
+ await rating.selectOption('5');
+ assert.equal(await cards.count(),0,'Rating and tag filters must match the same reading');
+ await rating.selectOption('4');
+ assert.equal(await cards.locator('.rating-value').innerText(),'4/5','Show the matching rating instead of the average');
+ await page.locator('#libraryTagFilter').selectOption('');
+ await page.locator('#libraryMoodFilter').selectOption('');
+ await rating.selectOption('4.25');
+ assert.deepEqual(await visibleTitles(),['Different author']);
+ await rating.selectOption('0');
+ assert.deepEqual(await visibleTitles(),['Initial variant']);
+ await rating.selectOption('unrated');
+ assert.deepEqual(await visibleTitles(),['Variant book']);
+ await rating.selectOption('');
+ await page.locator('#libraryAdvanced>summary').click();
+
+ const search=page.locator('#searchInput');
+ await search.fill('CESARE  PAVESE');
+ assert.deepEqual(await visibleTitles(),['Variant book','Vocabulary book']);
+ await search.fill('Pavese, Cesare.');
+ assert.deepEqual(await visibleTitles(),['Variant book','Vocabulary book']);
+ await page.evaluate(()=>showView('metadata'));
+ await page.getByLabel('Recorded name').fill('C. Pavese');
+ await page.getByLabel('Preferred name').fill('Cesare Pavese');
+ const beforeCorrection=await page.evaluate(()=>structuredClone(db));
+ page.confirmRestore=false;
+ await page.getByRole('button',{name:'Use preferred name'}).click();
+ assert.deepEqual(await page.evaluate(()=>db),beforeCorrection,'Cancelling a correction preserves the archive');
+ page.confirmRestore=true;
+ await page.getByRole('button',{name:'Use preferred name'}).click();
+ await page.waitForFunction(()=>workFor('initial-variant').creator==='Cesare Pavese');
+ const afterCorrection=await backup(page);
+ assert.deepEqual(afterCorrection.experiences,beforeCorrection.experiences,'Author correction preserves readings, editions and visibility');
+ assert.deepEqual(afterCorrection.works.find(w=>w.id==='initial-variant').sourceMetadata.previousAuthorNames,['C. Pavese']);
+ assert.equal(afterCorrection.works.find(w=>w.id==='different-author').creator,'Lorenzo Pavese');
+ await page.evaluate(()=>showView('library'));
+ assert.deepEqual(await visibleTitles(),['Initial variant','Variant book','Vocabulary book']);
+ await search.fill('C. Pavese');
+ assert.deepEqual(await visibleTitles(),['Initial variant']);
+ await search.clear();
  await page.evaluate(()=>{showView('insights');insightPeriod='all';renderInsights();});
  assert.match(await page.locator('#tagStats').innerText(),/art · 2/);assert.match(await page.locator('#moodStats').innerText(),/Reflective · 2/);
  await page.locator('#moodStats button').filter({hasText:'Reflective'}).click();assert.equal(await page.locator('#insightDialogList [data-exp]').count(),2);await page.locator('#closeInsightDialog').click();
@@ -28,6 +78,7 @@ async function checkEntryImprovements(page,{backup,restore}){
  const png=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/pathos-personal/icon-192.png'));
  for(const type of ['Film','TV','Theatre','Videogame','Album','Concert','Exhibition','Podcast','Opera','Other']){
   await page.evaluate(()=>openEntryDialog());await page.locator('[name="type"]').selectOption(type);await page.locator('[name="title"]').fill('Custom '+type);
+  if(type==='TV')await page.locator('[name="viewingLanguage"]').fill('Korean, English');
   await page.locator('#moreEntryDetails>summary').click();await page.locator('#experienceCoverFile').setInputFiles({name:'cover.png',mimeType:'image/png',buffer:png});
   await page.waitForFunction(()=>!coverTaskBusy&&document.getElementById('entryForm').elements.cover.value.startsWith('data:image/jpeg'));
   if(type==='Theatre'){
@@ -38,6 +89,7 @@ async function checkEntryImprovements(page,{backup,restore}){
   }
   await page.locator('#entryForm button[type="submit"]').click();await page.evaluate(()=>saveDb());
   assert.match(await page.evaluate(()=>db.experiences.at(-1).cover),/^data:image\/jpeg;base64,/);
+  if(type==='TV')assert.equal(await page.evaluate(()=>db.experiences.at(-1).viewingLanguage),'Korean, English');
  }
  const attendance=await page.evaluate(()=>db.experiences.find(e=>workFor(e.workId).type==='Theatre'));
  await page.evaluate(id=>{const e=db.experiences.find(e=>e.id===id);e.sourceUrl='https://venue.example/play';openExperiencePage(id);},attendance.id);
@@ -65,7 +117,7 @@ async function checkEntryImprovements(page,{backup,restore}){
  await page.unroute('**/api/pathos/page-images');
  const exported=await backup(page);assert.deepEqual(exported.experiences,recorded.experiences);
  const invalid=structuredClone(exported);invalid.experiences[0].cover=23;assert.match(await page.evaluate(value=>{try{prepareBackup(value);return''}catch(error){return error.message}},invalid),/cover|text/i);
- if(!hosted){await restore(page,exported);await page.reload();await page.waitForFunction(()=>window.pathosPersonalReady);await page.context().setOffline(true);await page.reload();await page.waitForFunction(()=>window.pathosPersonalReady);assert.deepEqual(await page.evaluate(()=>db.experiences),recorded.experiences);const img=page.locator('#timelineList img').first();if(await img.count())assert(await img.evaluate(img=>img.complete&&img.naturalWidth>0));await page.context().setOffline(false);}
+ if(!hosted){await restore(page,exported);await page.reload();await page.waitForFunction(()=>window.pathosPersonalReady);await page.context().setOffline(true);await page.reload();await page.waitForFunction(()=>window.pathosPersonalReady);assert.deepEqual(await page.evaluate(()=>db.experiences),recorded.experiences);assert.deepEqual(await page.evaluate(()=>db.works),recorded.works);const img=page.locator('#timelineList img').first();if(await img.count())assert(await img.evaluate(img=>img.complete&&img.naturalWidth>0));await page.context().setOffline(false);}
  await page.evaluate(async value=>{db=value;await saveDb();showView('home');},original);
 }
 module.exports={checkEntryImprovements};
