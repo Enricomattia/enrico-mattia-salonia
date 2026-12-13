@@ -9,7 +9,7 @@ import {buildReader} from '../cloudflare/pathos-publishing/build-reader.mjs';
 import {servePublication,inviteHash,publicationId} from '../cloudflare/pathos-publishing/publication.mjs';
 import {projectArchive} from '../public/pathos-personal/publish-core.mjs';
 import {friendAddress} from '../public/pathos-personal/public-profile.mjs';
-import {newRecoveryCode} from '../public/pathos-personal/publish-cloudflare.mjs';
+import {cloudflareOrigin,newRecoveryCode} from '../public/pathos-personal/publish-cloudflare.mjs';
 
 const schema=await readFile(new URL('../cloudflare/pathos-publishing/migrations/0001_publications.sql',import.meta.url),'utf8');
 const reader=await buildReader();
@@ -27,6 +27,17 @@ const archive={
   ]
 };
 const snapshot=projectArchive(archive,['public-entry'],{title:'Synthetic public copy'});
+
+test('the preview app only accepts a preview Worker and the production app only accepts a production Worker',()=>{
+  const production='https://enricomattiasalonia.com';
+  const preview='https://deploy-preview-52--astonishing-choux-4647df.netlify.app';
+  const prodWorker='https://pathos-publishing.example.workers.dev';
+  const previewWorker='https://pathos-publishing-preview.example.workers.dev';
+  assert.equal(cloudflareOrigin(prodWorker,production),prodWorker);
+  assert.equal(cloudflareOrigin(previewWorker,production),'');
+  assert.equal(cloudflareOrigin(previewWorker,preview),previewWorker);
+  assert.equal(cloudflareOrigin(prodWorker,preview),'');
+});
 
 async function database(){
   const raw=new DatabaseSync(':memory:');

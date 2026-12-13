@@ -16,8 +16,8 @@ Use **Pathos** for the app name, install and browser titles. Keep the Greek Π i
 | --- | --- | --- |
 | Live entry point | <https://enricomattiasalonia.com/pathos> | <https://enricomattiasalonia.com/pathos-personal/> |
 | Purpose | The owner's personal archive, viewable by friends | Anybody's independent cultural diary |
-| Storage | Supabase (cloud) | IndexedDB locally; optional selected snapshot on the user's own Netlify account |
-| Account | Owner signs in to edit | **No account for the diary**; optional Netlify authorization for publishing |
+| Storage | Supabase (cloud) | IndexedDB locally, with optional selected snapshots on the Cloudflare pilot |
+| Account | Owner signs in to edit | **No account for the diary or the Cloudflare pilot**. First publication requires an invitation |
 | Public access | Visitors can read only published entries | Local archive private; optional read-only publication |
 | Installation | Ordinary website | PWA manifest, installable standalone window |
 | Offline | Do not assume offline editing/sync | Offline app shell; locally saved records |
@@ -143,7 +143,7 @@ Cloudflare Workers and D1 can host public copies while Personal remains account-
 
 Only the selected public projection is sent. Uploaded covers are resized for the public copy and never changed in the local archive. D1 stores one current snapshot per invitation and a public profile. The pilot has 20 invitations and a 1 MB limit per snapshot. The Worker validates the projection, renders it with the trusted reader template, limits writes to the approved app origin and requires private publishing access for management. Each update or takedown checks a revision in the same SQL statement that changes the record. Taking a website offline removes its current public data and profile while retaining its address for a later publish. Visitors can save or forward earlier public copies.
 
-The publishing key is saved separately from the local diary in IndexedDB. A publisher can show and save the private recovery code and use it to recover the existing link from a new device. Recovery gives access to manage the public link. The local diary continues to use its own JSON backup and restore. The staged PWA update precaches the new publishing client. The Cloudflare service address is a public deployment setting. An empty setting keeps the existing Netlify flow active. See [the Cloudflare publishing setup](../cloudflare/pathos-publishing/README.md).
+The publishing key is saved separately from the local diary in IndexedDB. A publisher can show and save the private recovery code and use it to recover the existing link from a new device. Recovery gives access to manage the public link. The local diary continues to use its own JSON backup and restore. The staged PWA update precaches the new publishing client. The public publishing configuration maps the canonical site and the Netlify deploy preview to their respective Workers and D1 databases. An app origin without a service entry keeps the existing Netlify flow active. See [the Cloudflare publishing setup](../cloudflare/pathos-publishing/README.md).
 
 ### Friends and public profile photos (shell v40)
 

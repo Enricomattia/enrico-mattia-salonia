@@ -11,16 +11,16 @@ npx --yes wrangler@4.173.1 d1 migrations apply pathos-publishing --local
 npx --yes wrangler@4.173.1 dev --ip 127.0.0.1 --port 8787 --var PATHOS_APP_ORIGIN:http://127.0.0.1:3000
 ```
 
-For a local app on `http://127.0.0.1:3000`, set `cloudflareOrigin` to `http://127.0.0.1:8787` in `public/pathos-personal/publish-config.js`. Run the app from the repository root. Read the invitation instructions below and use `--local` for the invite SQL. The test suite also exercises the Worker and UI with isolated SQLite and a fresh browser context.
+For a local app on `http://127.0.0.1:3000`, add that origin to the service map in `public/pathos-personal/publish-config.js` with `http://127.0.0.1:8787` as its value. Run the app from the repository root. Read the invitation instructions below and use `--local` for the invite SQL. The test suite also exercises the Worker and UI with isolated SQLite and a fresh browser context.
 
 ## Pilot setup
 
-1. In the intended Cloudflare account on Workers Free, create a dedicated database with `wrangler d1 create pathos-publishing`. Replace the placeholder database ID in the Worker configuration with the returned ID. Database and service IDs are public configuration. Authenticate using Wrangler on the operator's device.
-2. Keep the allowed origin equal to the exact Personal app origin. For a live preview, use a separate D1 database and configure the exact Netlify preview origin. The Workers build bundles the checked-in public reader assets.
-3. Apply the migration with `wrangler d1 migrations apply pathos-publishing --remote`, then deploy from this directory with `wrangler deploy`. Use the live Worker address or the configured branded subdomain `https://share.enricomattiasalonia.com`.
-4. Put the exact Worker origin, without a trailing slash, in `cloudflareOrigin` in the Personal publishing config. Load the app through that environment before inviting anyone. Verify first publish, update, public read, recovery, takedown and offline app reload with synthetic content.
+1. The Worker configuration pins the Workers Free account and separate preview and production D1 database IDs. Authenticate through Wrangler with account and user read access and `workers:write`, `workers_scripts:write`, and `d1:write` for deployment.
+2. Apply preview migrations with `wrangler d1 migrations apply pathos-publishing-preview --env preview --remote`, then deploy with `wrangler deploy --env preview`. The app and Worker configurations must agree on the exact Netlify preview origin.
+3. For production, apply migrations with `wrangler d1 migrations apply pathos-publishing --remote`, then deploy with `wrangler deploy`. The build bundles the checked-in public reader assets. The production Worker accepts editor requests from the canonical Πathos Personal origin.
+4. The service map in the Personal config pairs each app origin with its Worker. Verify first publish, update, public read, recovery, takedown and offline app reload with synthetic content in the preview before enabling a new release.
 
-The production publication switch is the app’s `cloudflareOrigin` setting. An empty value leaves the earlier publishing flow available. A rollback of the app does not delete the Worker’s public snapshots. Keep the Worker online while existing Cloudflare links should remain available.
+The production publication switch is the canonical site entry in the app’s publishing service map. Removing that entry makes the earlier publishing flow available. A rollback of the app does not delete the Worker’s public snapshots. Keep the Worker online while existing Cloudflare links should remain available.
 
 ## Issue a pilot invitation
 

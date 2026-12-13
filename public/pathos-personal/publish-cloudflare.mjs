@@ -10,8 +10,10 @@ export function cloudflareOrigin(value,appOrigin){
     const url=new URL(value),app=new URL(appOrigin);
     if(url.origin!==value)return '';
     if(app.hostname==='127.0.0.1'&&url.protocol==='http:'&&url.hostname==='127.0.0.1')return url.origin;
-    if(url.protocol==='https:'&&!url.port&&(
-      url.hostname==='share.enricomattiasalonia.com'||/^pathos-publishing\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname)))return url.origin;
+    if(url.protocol!=='https:'||url.port)return '';
+    const appIsPreview=app.protocol==='https:'&&!app.port&&/^deploy-preview-\d+--astonishing-choux-4647df\.netlify\.app$/.test(app.hostname);
+    if(appIsPreview)return /^pathos-publishing-preview\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname)?url.origin:'';
+    if(url.hostname==='share.enricomattiasalonia.com'||/^pathos-publishing\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname))return url.origin;
   }catch{/* An invalid service origin leaves direct publishing unavailable. */}
   return '';
 }
