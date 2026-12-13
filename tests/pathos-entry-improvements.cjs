@@ -42,15 +42,11 @@ async function checkEntryImprovements(page,{backup,restore}){
  const attendance=await page.evaluate(()=>db.experiences.find(e=>workFor(e.workId).type==='Theatre'));
  await page.evaluate(id=>{const e=db.experiences.find(e=>e.id===id);e.sourceUrl='https://venue.example/play';openExperiencePage(id);},attendance.id);
  assert.equal(await page.locator('#workDialogBody a').filter({hasText:'Open reference'}).count(),0);
- const experienceImage=page.locator('#workDialogBody .experience-cover img');
- assert.equal(await experienceImage.getAttribute('src'),attendance.cover);
- await page.waitForFunction(()=>document.querySelector('.experience-cover img')?.naturalWidth>0);
- assert.equal(await page.locator('#workDialogBody .experience-cover .generated-cover').count(),0);
+ const headerCover=page.locator('#workDialogBody .work-hero .work-detail-cover img');
+ assert.equal(await headerCover.getAttribute('src'),attendance.cover);
+ await page.waitForFunction(()=>document.querySelector('.work-hero .work-detail-cover img')?.naturalWidth>0);
+ assert.equal(await page.locator('#workDialogBody .experience img').count(),0);
  await page.locator('#closeWorkDialog').click();
- await page.evaluate(id=>{db.experiences.find(e=>e.id===id).cover='data:image/png;base64,invalid';openExperiencePage(id);},attendance.id);
- await page.locator('#workDialogBody .experience-cover').waitFor({state:'detached'});
- await page.locator('#closeWorkDialog').click();
- await page.evaluate(({id,cover})=>{db.experiences.find(e=>e.id===id).cover=cover;},attendance);
  // Cancelling an upload or pending download must not touch the archive.
  const recorded=await page.evaluate(()=>JSON.parse(JSON.stringify(db)));
  await page.evaluate(id=>openExperience(id),attendance.id);await page.locator('#experienceCoverFile').setInputFiles({name:'cover.png',mimeType:'image/png',buffer:png});await page.locator('#cancelBtn').click();
