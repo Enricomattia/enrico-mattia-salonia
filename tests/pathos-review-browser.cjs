@@ -104,7 +104,7 @@ async function checkReviewFormatting(page,{backup,restore,outputDirectory}){
   assert.equal(await command('bold').getAttribute('aria-pressed'),'true');
   await field.pressSequentially('Offline addition');
   await page.locator('#entryForm button[type="submit"]').click();await settle();await page.reload();await page.waitForFunction(()=>window.pathosPersonalReady);
-  await page.evaluate(id=>openExperiencePage(id),id);assert.equal(await page.locator('#experience-'+id+' .experience-review strong').last().innerText(),'Offline addition');await page.locator('#closeWorkDialog').click();
+  await page.evaluate(id=>openExperiencePage(id),id);assert.deepEqual((await page.locator('#experience-'+id+' .experience-review strong').allTextContents()).sort(),['Offline addition','bold']);await page.locator('#closeWorkDialog').click();
   await page.context().setOffline(false);
  }
  await page.setViewportSize({width:1280,height:900});await restore(page,original);
