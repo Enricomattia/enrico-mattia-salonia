@@ -20,6 +20,8 @@ export function friendAddress(value){
   if(/^pathos-[a-z0-9]+\.netlify\.app$/.test(url.hostname)&&['/','/index.html'].includes(url.pathname))return url.origin+'/';
   if(url.hostname==='enricomattiasalonia.com'&&['/pathos','/pathos/','/pathos/app.html'].includes(url.pathname))return url.origin+'/pathos';
   if(url.hostname==='enricomattiasalonia.com'&&/^\/pathos-share\/[a-f0-9]{32}\/?$/.test(url.pathname))return url.origin+url.pathname.replace(/\/$/,'');
+  if((url.hostname==='share.enricomattiasalonia.com'||/^pathos-publishing\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname))
+    &&/^\/diary\/[a-f0-9]{32}\/?$/.test(url.pathname))return url.origin+url.pathname.replace(/\/$/,'');
   return '';
 }
 
@@ -27,7 +29,8 @@ export async function fetchFriendProfile(address,signal){
   const url=friendAddress(address);
   if(!url)return null;
   const target=new URL(url);
-  const path=target.pathname==='/pathos'?hostedProfilePath:target.pathname==='/'?profilePath:'';
+  const path=target.pathname==='/pathos'?hostedProfilePath:target.pathname==='/'?profilePath:
+    target.pathname.startsWith('/diary/')?target.pathname+profilePath:'';
   if(!path)return null;
   const response=await fetch(new URL(path,target),{
     credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal
