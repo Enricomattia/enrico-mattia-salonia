@@ -2,9 +2,12 @@ import{projectArchive,buildPublication}from'./publish-core.mjs';
 import{profilePhoto}from'./public-profile.mjs';
 import{netlifyClient,publishTimeoutMessage,checkPublicWebsite}from'./publish-netlify.mjs';
 import{hostedPublication,readPublishingKey}from'./publish-hosted.mjs';
+import{cloudflareOrigin,cloudflarePublication,newRecoveryCode,validRecoveryCode}from'./publish-cloudflare.mjs';
 // Publishing preferences are deliberately outside the diary and its backups.
 const KEY='pathos-personal.publication-v1',$=id=>document.getElementById(id);
-let prefs={publisherId:crypto.randomUUID(),entryMode:'all',excluded:[],selected:[],title:'',username:'',photo:'',reviews:true,passages:true,covers:true,sites:{},lastSiteUser:''};
+const directOrigin=cloudflareOrigin(window.PATHOS_PUBLISH_CONFIG?.cloudflareOrigin,location.origin);
+let directKey='',directUrl='',directInfo=null,directChecked=false,directAction='';
+let prefs={publisherId:crypto.randomUUID(),entryMode:directOrigin?'selected':'all',excluded:[],selected:[],title:'',username:'',photo:'',reviews:true,passages:true,covers:true,sites:{},lastSiteUser:''};
 const entryIds=value=>Array.isArray(value)?value.filter(id=>typeof id==='string'&&id.length<200):[];
 try{
   const saved=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -159,6 +162,7 @@ function refreshButtons(){
   for(const id of ['publishTitle','publishUsername','publishReviews','publishPassages','publishCovers','publishSearch','publishIncludeAll','publishExcludeShown','publishAccount'])$(id).disabled=busy;
   $('publishEntries').querySelectorAll('input').forEach(input=>input.disabled=busy);
   showResult(ref);
+  renderDirect();
 }
 function validSite(ref){return Boolean(ref&&/^[A-Za-z0-9_-]{1,100}$/.test(ref.id)&&/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(ref.name));}
 function currentSite(){
@@ -207,6 +211,10 @@ async function verifyPublicLink(ref){
 }
 function refresh(){
   if(!window.pathosPersonalReady)return;
+  if(directOrigin&&!directChecked&&$('publishing').classList.contains('active')){
+    directChecked=true;
+    void manageDirect('check');
+  }
   updateIncludedEntries();
   if(previewSignature){try{if(JSON.stringify(snapshot())!==previewSignature)invalidate();}catch{invalidate();}}
   const query=$('publishSearch').value.trim().toLocaleLowerCase(),works=new Map(db.works.map(work=>[work.id,work]));
@@ -224,9 +232,107 @@ function refresh(){
     });
   }
   if(!rows.length){const empty=document.createElement('p');empty.className='empty';empty.textContent=db.experiences.length?'No matching entries.':'Log an experience before creating your public website.';$('publishEntries').append(empty);}
-  $('publishSelectionHint').textContent=prefs.entryMode==='all'?'All experiences are included by default. Uncheck anything you want to keep private.':'Your previous selection is still in use. Choose Include all entries to switch to the new default.';
+  $('publishSelectionHint').textContent=prefs.entryMode==='all'?'All experiences are selected. Uncheck anything you want to keep private.':'Select the entries you want to share.';
   refreshButtons();
 }
+function devicePublishKey(replacement,expected){
+  return new Promise((resolve,reject)=>{
+    const tx=localDatabase.transaction('archives',replacement?'readwrite':'readonly');
+    const store=tx.objectStore('archives');
+    const storageKey='cloudflare-publication:'+directOrigin;
+    const request=store.get(storageKey);
+    let key='';
+    request.onsuccess=()=>{
+      key=validRecoveryCode(request.result)?request.result:'';
+      if(!replacement)return;
+      if(expected!==undefined&&key!==expected){tx.abort();return;}
+      if(!key||expected!==undefined){
+        key=replacement;
+        store.put(key,storageKey);
+      }
+    };
+    tx.oncomplete=()=>resolve(key);
+    tx.onabort=tx.onerror=()=>reject(new Error('Publishing access could not be saved on this device. Check status and try again.'));
+  });
+}
+function directStatus(message,state=''){
+  const feedback=$('publishDirectStatus');
+  feedback.hidden=!message;
+  feedback.textContent=message;
+  feedback.dataset.state=state;
+}
+function renderDirect(){
+  if(!directOrigin)return;
+  const hasSite=Boolean(directInfo?.revision),published=Boolean(directInfo?.published);
+  $('publishDirectCheck').hidden=!directKey;
+  $('publishDirectResult').hidden=!published;
+  $('publishDirectImport').hidden=hasSite;
+  $('publishDirectExport').hidden=!hasSite;
+  $('publishDirectBtn').textContent=directAction==='publish'?'Publishing…':published?'Update':'Publish';
+  $('publishDirectCount').textContent=includedCount===1?'1 entry selected':includedCount+' entries selected';
+  for(const id of ['publishDirectCheck','publishDirectOffline','publishDirectRestoreCode','publishDirectRestore','publishDirectShowCode'])
+    $(id).disabled=busy||Boolean(pendingAuth);
+  $('publishDirectBtn').disabled=busy||readingPhoto||Boolean(pendingAuth)||!includedCount||!window.pathosPersonalReady;
+  if(published&&directUrl)$('publishDirectLink').href=$('publishDirectLink').textContent=directUrl;
+}
+async function prepareSnapshot(value){
+  if(!directOrigin)return value;
+  const covers=new Map();
+  for(const entry of value.experiences){
+    const original=entry.cover;
+    if(!original.startsWith('data:')||original.length<=12000)continue;
+    if(!covers.has(original)){
+      try{
+        const blob=await (await fetch(original)).blob();
+        const reduced=await compressCover(blob,120,180);
+        covers.set(original,reduced.length<original.length?reduced:original);
+      }catch{covers.set(original,original);}
+    }
+    entry.cover=covers.get(original);
+  }
+  return value;
+}
+async function manageDirect(action){
+  if(!directOrigin||busy||readingPhoto||pendingAuth||archiveBusy||!window.pathosPersonalReady)return;
+  if(!navigator.onLine){directStatus('Connect to the internet to manage your public link.','error');return;}
+  if($('entryDialog').open||$('catalogueGuide').open)return;
+  if(action==='publish'&&(pendingWrites||lastSaveFailed)){directStatus('Finish saving your diary before publishing.','error');return;}
+  if(action==='remove'&&(!directInfo?.published||!confirm('Take this public copy offline?')))return;
+  if(action==='publish'&&!includedCount)return;
+  if(action==='publish'&&!savePrefs()){directStatus('Could not save your publishing choices on this device.','error');return;}
+  busy=true;directAction=action;backgroundTasks++;archiveBusy=true;refreshButtons();
+  try{
+    const previousKey=await devicePublishKey();
+    if(action==='restore'){
+      const input=$('publishDirectRestoreCode');
+      const key=input.value.trim().toLowerCase();
+      const site=cloudflarePublication(directOrigin,key);
+      const result=await site.status();
+      if(!result.revision)throw new Error('No publication was found for that recovery code.');
+      await devicePublishKey(key,previousKey);
+      directKey=key;directInfo=result;directUrl=await site.website;
+      input.value='';
+      directStatus(result.published?'Link recovered.':'Link recovered. Your public copy is offline.','success');
+      return;
+    }
+    if(previousKey!==directKey){directKey=previousKey;directInfo=null;directUrl='';}
+    if(!directKey&&action==='publish')directKey=await devicePublishKey(newRecoveryCode());
+    if(!directKey){directStatus('');return;}
+    const site=cloudflarePublication(directOrigin,directKey);
+    if(action==='check'||!directInfo)directInfo=await site.status();
+    directUrl=await site.website;
+    if(action==='publish'){
+      directStatus('Publishing your selected entries…','working');
+      directInfo=await site.publish(await prepareSnapshot(snapshot()),directInfo.revision);
+      directStatus('Your public link is ready to copy.','success');
+    }else if(action==='remove'){
+      directInfo=await site.unpublish(directInfo.revision);
+      directStatus('Your public copy is offline.','success');
+    }else directStatus(directInfo.revision?(directInfo.published?'Your public link is live.':'Your public copy is offline.'):'');
+  }catch(error){directStatus(error.message,'error');}
+  finally{directAction='';busy=false;backgroundTasks--;archiveBusy=false;refreshButtons();}
+}
+
 async function loadAssets(signal){
   if(!assetsPromise)assetsPromise=(async()=>{
     const names={html:'published-reader.txt',css:'published-reader.css',reader:'published-reader.js',parser:'markdown-it.min.js',parserLicense:'markdown-it.LICENSE.txt',fontLicense:'fonts/LICENSE.txt',format:'review-format.js',serif:'fonts/newsreader-latin.woff2',sans:'fonts/instrument-sans-latin.woff2'};
@@ -241,14 +347,15 @@ async function loadAssets(signal){
 }
 async function preview(){
   if(busy||readingPhoto||pendingAuth||archiveBusy||!window.pathosPersonalReady)return;
-  busy=true;backgroundTasks++;refreshButtons();status('Preparing your public preview…');
+  const previewStatus=directOrigin?directStatus:status;
+  busy=true;backgroundTasks++;refreshButtons();previewStatus('Preparing your public preview…');
   try{
-    const value=snapshot(),signature=JSON.stringify(value),files=await buildPublication(value,await loadAssets());
+    const value=snapshot(),signature=JSON.stringify(value),files=await buildPublication(await prepareSnapshot(value),await loadAssets());
     if(JSON.stringify(snapshot())!==signature)throw new Error('The selection changed. Preview it again.');
     previewSignature=signature;$('publishPreview').srcdoc=files.get('/index.html');$('publishPreviewWrap').hidden=false;
     const count=value.experiences.length;
-    status(count===0?'This update will remove all experiences from the live site.':count===1?'This preview includes 1 experience.':'This preview includes '+count+' experiences.');
-  }catch(error){invalidate();status(error.message,'error');}
+    previewStatus(count===0?'This update will remove all experiences from the live site.':count===1?'This preview includes 1 experience.':'This preview includes '+count+' experiences.');
+  }catch(error){invalidate();previewStatus(error.message,'error');}
   finally{busy=false;backgroundTasks--;refreshButtons();}
 }
 function endAuth(){
@@ -351,7 +458,7 @@ async function publish(){
   const signal=controller.signal;
   let preparing=true;
   try{
-    const files=await buildPublication(snapshot(),await loadAssets(signal));
+    const files=await buildPublication(await prepareSnapshot(snapshot()),await loadAssets(signal));
     signal.throwIfAborted();
     preparing=false;
     let ref=previous;
@@ -390,4 +497,25 @@ $('publishExcludeShown').addEventListener('click',()=>{
 for(const id of ['publishTitle','publishUsername','publishReviews','publishPassages','publishCovers'])$(id).addEventListener('input',()=>{invalidate();savePrefs();});
 $('publishAccount').addEventListener('change',refreshButtons);
 window.addEventListener('pagehide',()=>{client=null;endAuth();});
+if(directOrigin){
+  $('publishDirect').hidden=false;
+  $('publishLegacy').open=false;
+  $('publishLegacySummary').hidden=false;
+  $('publishDirectBtn').addEventListener('click',()=>void manageDirect('publish'));
+  $('publishDirectCheck').addEventListener('click',()=>void manageDirect('check'));
+  $('publishDirectOffline').addEventListener('click',()=>void manageDirect('remove'));
+  $('publishDirectRestore').addEventListener('click',()=>void manageDirect('restore'));
+  $('publishDirectCopy').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(directUrl);directStatus('Link copied.','success');}
+    catch{directStatus('Select and copy the public link.','error');}
+  });
+  $('publishDirectShowCode').addEventListener('click',()=>{
+    const input=$('publishDirectCode');
+    input.hidden=false;input.value=directKey;input.select();
+  });
+  $('publishDirectRecovery').addEventListener('toggle',event=>{
+    if(event.currentTarget.open)return;
+    $('publishDirectCode').hidden=true;$('publishDirectCode').value='';
+  });
+}
 window.PathosPublishing={refresh};refresh();manageOldCopy();

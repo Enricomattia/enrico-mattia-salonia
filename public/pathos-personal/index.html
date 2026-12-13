@@ -785,7 +785,7 @@ body:not(.pathos-owner) .experience-edit{display:none}
  .year-cover-month{padding-top:0}
 }
 @media(max-width:600px) and (forced-colors:active){nav.tabs{border-top:1px solid CanvasText}}
-.edition-cover-preview{width:100px;max-width:100%;height:140px;overflow:hidden;background:var(--soft)}.edition-cover-preview img{width:100%;height:100%;object-fit:contain}.vocabulary-suggestions{display:flex;flex-wrap:wrap;gap:6px}.vocabulary-suggestions[hidden],[hidden]#experienceCoverField,[hidden]#experienceCoverPreview{display:none!important}.vocabulary-suggestions button{font:inherit;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 10px;cursor:pointer}.experience-cover{float:right;width:64px;height:90px;position:relative;overflow:hidden;margin:12px 0 12px 16px}.experience-cover img{width:100%;height:100%;object-fit:cover}.experience:after{content:'';display:block;clear:both}
+.edition-cover-preview{width:100px;max-width:100%;height:140px;overflow:hidden;background:var(--soft)}.edition-cover-preview img{width:100%;height:100%;object-fit:contain}.vocabulary-suggestions{display:flex;flex-wrap:wrap;gap:6px}.vocabulary-suggestions[hidden],[hidden]#experienceCoverField,[hidden]#experienceCoverPreview{display:none!important}.vocabulary-suggestions button{font:inherit;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 10px;cursor:pointer}
 </style>
 <link rel="stylesheet" href="/pathos-personal/catalogue-setup.css">
 <link rel="stylesheet" href="/pathos-personal/publish.css">
@@ -945,7 +945,37 @@ body:not(.pathos-owner) .experience-edit{display:none}
   <p class="muted">Share selected entries as a read-only website. Your diary stays on this device. Anyone with the link can view the public copy.</p>
   <div class="publish-layout">
     <div class="publish-controls">
-      <div class="panel">
+      <div class="panel" id="publishDirect" hidden>
+        <div class="publish-actions">
+          <button type="button" class="btn primary" id="publishDirectBtn" aria-describedby="publishDirectCount">Publish</button>
+          <button type="button" class="btn subtle" id="publishDirectCheck" hidden>Check status</button>
+        </div>
+        <p class="metadata-note" id="publishDirectCount"></p>
+        <p class="publish-status" id="publishDirectStatus" role="status" hidden></p>
+        <div id="publishDirectResult" hidden>
+          <p class="publish-address"><strong>Public link</strong><a id="publishDirectLink" target="_blank" rel="noopener noreferrer"></a></p>
+          <div class="publish-actions">
+            <button type="button" class="btn" id="publishDirectCopy">Copy link</button>
+            <button type="button" class="btn subtle" id="publishDirectOffline">Take offline</button>
+          </div>
+        </div>
+        <details id="publishDirectRecovery">
+          <summary>Recovery code</summary>
+          <p class="metadata-note">A recovery code lets you manage your public link on another device. Keep it private.</p>
+          <div id="publishDirectExport" hidden>
+            <button type="button" class="btn subtle" id="publishDirectShowCode">Show recovery code</button>
+            <input id="publishDirectCode" class="input" readonly aria-label="Private recovery code" hidden>
+          </div>
+          <div id="publishDirectImport">
+            <label class="field" for="publishDirectRestoreCode">Saved recovery code</label>
+            <input type="password" class="input" id="publishDirectRestoreCode" maxlength="64" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn subtle" id="publishDirectRestore">Use recovery code</button>
+          </div>
+        </details>
+      </div>
+      <details class="panel" id="publishLegacy" open>
+        <summary id="publishLegacySummary" hidden>Manage an existing website</summary>
+
         <p class="publish-setup" id="publishSetup">Netlify hosts your website. Sign in or create an account there, then return here to publish.</p>
         <p class="publish-status" id="publishConnectionStatus" role="status" aria-live="polite"></p>
         <p class="metadata-note" id="publishSignInHelp" hidden><a id="publishSignInLink" target="_blank" rel="noopener noreferrer">Open Netlify sign-in in a new tab ↗</a></p>
@@ -977,7 +1007,7 @@ body:not(.pathos-owner) .experience-edit{display:none}
           <p class="publish-status" id="publishOldStatus" role="status"></p>
           <div class="publish-actions"><button type="button" class="btn subtle" id="publishOldCheck" hidden>Check old copy</button><button type="button" class="btn subtle" id="publishOldRemove" hidden>Take old copy offline</button></div>
         </details>
-      </div>
+      </details>
       <div class="panel">
         <h3>Preview your website (optional)</h3>
         <button type="button" class="btn" id="publishPreviewBtn" disabled>Preview website</button>
@@ -1946,7 +1976,7 @@ function experienceHTML(w,e){
   const edition=editionSummary(e.edition,false);
   const facts=[range,cardVenue(w,e)].filter(Boolean).map(esc).join(' · ');
   const quotes=quotesForExperience(e),languages=languageTerms(e.viewingLanguage);
-  return `<article class="experience" id="experience-${esc(e.id)}"${coverAccentAttr(w,e)}><div class="experience-head"><strong class="experience-date">${esc(dateLabel(e.endDate||e.startDate)||STATUS_LABELS[e.status]||'Undated')}</strong>${statusPill(e.status)}${e.repeat?'<span class="pill">repeat</span>':''}${ratingPips(e.rating)}<button type="button" class="btn subtle experience-edit" data-edit="${esc(e.id)}">Edit</button></div>${e.cover?coverHTML(w,'experience-cover',e):''}${facts?`<div class="experience-facts">${facts}</div>`:''}${w.type==='Book'&&(e.moods?.length||e.pace)?`<div class="experience-profile meta">${esc([...(e.moods||[]),e.pace?e.pace[0].toUpperCase()+e.pace.slice(1)+' pace':''].filter(Boolean).join(' · '))}</div>`:''}${languages.length?`<div class="experience-language"><strong>${languages.length===1?'Language':'Languages'}</strong> · ${esc(languages.join(', '))}</div>`:''}${edition?`<div class="experience-edition"><strong>Edition:</strong> ${esc(edition)}</div>`:''}${e.sourceUrl&&w.type!=='Theatre'?`<div class="experience-source">${sourcePageLink(e)}</div>`:''}${e.review?`<div class="experience-review review-rich">${PathosReview.render(e.review)}</div>`:''}${quotes.length?`<div class="experience-passages"><div class="eyebrow">PASSAGES</div>${quotes.map(q=>`<figure class="experience-quote saved-passage"><blockquote>${esc(q.text).replace(/\n/g,'<br>')}</blockquote>${q.note?`<figcaption>${esc(q.note)}</figcaption>`:''}</figure>`).join('')}</div>`:''}${e.tags?.length?`<div class="tag-row">${e.tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>`:''}${e.loggedDate?`<div class="meta small" style="margin-top:8px">Logged/added: ${esc(dateLabel(e.loggedDate))}</div>`:''}</article>`;
+  return `<article class="experience" id="experience-${esc(e.id)}"${coverAccentAttr(w,e)}><div class="experience-head"><strong class="experience-date">${esc(dateLabel(e.endDate||e.startDate)||STATUS_LABELS[e.status]||'Undated')}</strong>${statusPill(e.status)}${e.repeat?'<span class="pill">repeat</span>':''}${ratingPips(e.rating)}<button type="button" class="btn subtle experience-edit" data-edit="${esc(e.id)}">Edit</button></div>${facts?`<div class="experience-facts">${facts}</div>`:''}${w.type==='Book'&&(e.moods?.length||e.pace)?`<div class="experience-profile meta">${esc([...(e.moods||[]),e.pace?e.pace[0].toUpperCase()+e.pace.slice(1)+' pace':''].filter(Boolean).join(' · '))}</div>`:''}${languages.length?`<div class="experience-language"><strong>${languages.length===1?'Language':'Languages'}</strong> · ${esc(languages.join(', '))}</div>`:''}${edition?`<div class="experience-edition"><strong>Edition:</strong> ${esc(edition)}</div>`:''}${e.sourceUrl&&w.type!=='Theatre'?`<div class="experience-source">${sourcePageLink(e)}</div>`:''}${e.review?`<div class="experience-review review-rich">${PathosReview.render(e.review)}</div>`:''}${quotes.length?`<div class="experience-passages"><div class="eyebrow">PASSAGES</div>${quotes.map(q=>`<figure class="experience-quote saved-passage"><blockquote>${esc(q.text).replace(/\n/g,'<br>')}</blockquote>${q.note?`<figcaption>${esc(q.note)}</figcaption>`:''}</figure>`).join('')}</div>`:''}${e.tags?.length?`<div class="tag-row">${e.tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>`:''}${e.loggedDate?`<div class="meta small" style="margin-top:8px">Logged/added: ${esc(dateLabel(e.loggedDate))}</div>`:''}</article>`;
 }
 function renderWorkPage(id){
   const w=workFor(id);if(!w)return false;const ex=experiencesFor(id),latest=ex[0];
