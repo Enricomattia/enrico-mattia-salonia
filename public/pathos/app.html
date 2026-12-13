@@ -584,6 +584,7 @@ body{font-family:var(--sans);font-size:15px}
 .favourite-cover{width:104px;height:156px;border-radius:2px;box-shadow:0 2px 4px rgba(30,30,30,.17)}
 .entry-flags{display:flex;flex-wrap:wrap;gap:12px 28px}
 .entry-flags .check{margin:0;min-height:44px;align-items:center}
+#yearFavouriteField[hidden]{display:none}
 .work-owned{font-size:13px;color:var(--muted)}
 @media(max-width:600px){.favourites-section{margin-bottom:28px}.favourite-shelf{gap:14px}.favourite-cover{width:76px;height:114px}}
 
@@ -688,9 +689,10 @@ body:not(.pathos-owner) .experience-edit{display:none}
 
 /* Insights: one period, one sentence, then the charts. */
 .insight-top{display:flex;flex-direction:column;align-items:flex-start;gap:18px;margin:4px 0 36px}
-.period-switch{display:inline-flex;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--paper)}
-.period-switch button{min-height:40px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--ink);font:500 13px var(--sans);cursor:pointer}
-.period-switch button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.period-switch{display:inline-flex;flex-wrap:wrap;max-width:100%;padding:4px;border:1px solid var(--line);border-radius:24px;background:var(--paper)}
+.period-switch button,.period-switch select{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--ink);font:500 13px var(--sans);cursor:pointer}
+.period-switch button[aria-pressed="true"],.period-switch .selected-year{background:var(--ink);color:#fff}
+.period-switch option{background:var(--paper);color:var(--ink)}
 .insight-headline{margin:0;font:400 24px/1.35 var(--serif);letter-spacing:0;color:var(--muted)}
 .insight-stat-row{display:flex;flex-wrap:wrap;gap:12px 44px;align-self:stretch;padding-top:22px;border-top:1px solid var(--ink)}
 .insight-stat,.insight-stat.insight-stat-action{display:flex;flex-direction:column;gap:2px;width:auto;min-width:110px;margin:-4px -8px;padding:4px 8px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;text-align:left}
@@ -756,7 +758,7 @@ body:not(.pathos-owner) .experience-edit{display:none}
  .year-cover-month{padding-top:0}
 }
 @media(max-width:600px) and (forced-colors:active){nav.tabs{border-top:1px solid CanvasText}}
-.edition-cover-preview{width:100px;max-width:100%;height:140px;overflow:hidden;background:var(--soft)}.edition-cover-preview img{width:100%;height:100%;object-fit:contain}.vocabulary-suggestions{display:flex;flex-wrap:wrap;gap:6px}.vocabulary-suggestions[hidden],[hidden]#experienceCoverField,[hidden]#experienceCoverPreview{display:none!important}.vocabulary-suggestions button{font:inherit;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 10px;cursor:pointer}.experience-cover{float:right;width:64px;height:90px;position:relative;overflow:hidden;margin:12px 0 12px 16px}.experience-cover img{width:100%;height:100%;object-fit:cover}.experience:after{content:'';display:block;clear:both}
+.edition-cover-preview{width:100px;max-width:100%;height:140px;overflow:hidden;background:var(--soft)}.edition-cover-preview img{width:100%;height:100%;object-fit:contain}.vocabulary-suggestions{display:flex;flex-wrap:wrap;gap:6px}.vocabulary-suggestions[hidden],[hidden]#experienceCoverField,[hidden]#experienceCoverPreview{display:none!important}.vocabulary-suggestions button{font:inherit;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 10px;cursor:pointer}#copyEditionCover[hidden]{display:none}
 </style>
 <style>
 .archive-heading{display:flex;align-items:center;gap:10px}
@@ -859,6 +861,9 @@ body:not(.pathos-owner) .experience-edit{display:none}
     <h2 id="insightHeadline" class="insight-headline"></h2>
     <div class="insight-stat-row" id="insightStats"></div>
   </div>
+  <section class="insight-block" id="yearFavouritesSection" aria-labelledby="yearFavouritesHeading" hidden>
+    <h3 id="yearFavouritesHeading"></h3><div id="yearFavourites" class="year-cover-list"></div>
+  </section>
   <section class="insight-block" id="yearCoversSection" aria-labelledby="yearCoversHeading"><h3 id="yearCoversHeading">The year in covers</h3><div id="yearCovers" class="year-covers"></div></section>
   <div class="insight-grid">
     <section class="chart-panel"><div class="chart-head"><div><h3>How you rate</h3></div><div class="chart-note" id="ratingDistNote"></div></div><div id="ratingDistribution"></div></section>
@@ -984,7 +989,11 @@ body:not(.pathos-owner) .experience-edit{display:none}
       <label class="field">Rating (0–5)<input class="input" type="number" min="0" max="5" step="0.25" name="rating" placeholder="Optional"></label>
       <label class="field">Venue / platform<input class="input" name="venue" autocomplete="off" data-vocabulary="venues" data-single="true" placeholder="Optional"><div class="vocabulary-suggestions" data-suggestions="venues" hidden></div></label>
       <label class="field span-2 hidden" id="viewingLanguageField">Viewing language<input class="input" name="viewingLanguage" autocomplete="off" data-vocabulary="languages" data-single="true" placeholder="e.g. Italian, English"><div class="vocabulary-suggestions" data-suggestions="languages" hidden></div></label>
-      <div class="entry-flags span-2"><label class="check"><input type="checkbox" name="liked"> Favourite</label><label class="check" id="bookOwnedField"><input type="checkbox" name="owned"> I own this book</label></div>
+      <div class="entry-flags span-2">
+        <label class="check"><input type="checkbox" name="liked"> All-time favourite</label>
+        <label class="check" id="yearFavouriteField" hidden><input type="checkbox" name="yearFavourite" disabled> <span id="yearFavouriteLabel"></span></label>
+        <label class="check" id="bookOwnedField"><input type="checkbox" name="owned"> I own this book</label>
+      </div>
       <div class="field span-2 review-editor" id="reviewEditor">
         <span id="reviewLabel">Review</span>
         <div class="review-toolbar" role="group" aria-label="Review formatting">
@@ -1040,7 +1049,7 @@ body:not(.pathos-owner) .experience-edit{display:none}
               <label class="field">Format<input class="input" name="editionFormat" placeholder="paperback, digital…"></label>
               <label class="field">Pages<input class="input" name="editionPages" inputmode="numeric"></label>
               <label class="field span-3">Exact edition cover URL<input id="editionCoverInput" class="input" name="editionCover"></label>
-              <div class="span-3 cover-upload-row"><div id="editionCoverPreview" class="edition-preview">📚</div><label class="btn file-btn">Choose your own cover<input id="editionCoverFile" type="file" accept="image/*" hidden></label><span class="catalog-hint">Saved locally and included in backups.</span></div>
+              <div class="span-3 cover-upload-row"><div id="editionCoverPreview" class="edition-preview">📚</div><label class="btn file-btn">Choose your own cover<input id="editionCoverFile" type="file" accept="image/*" hidden></label><button type="button" class="btn" id="copyEditionCover" hidden>Save a copy</button><span class="catalog-hint" id="editionCoverStatus" role="status"></span></div>
             </div>
             <div id="editionCurrent" class="edition-current"></div>
           </div>
@@ -1181,6 +1190,7 @@ function prepareBackup(value){
     experiences.add(e.id);
     if(typeof e.workId!=='string'||!ids.has(e.workId))throw new Error('An experience references a missing work.');
     textFields(e,['startDate','endDate','loggedDate','review','venue','sourceUrl','status','source','viewingLanguage','cover']);
+    if(e.yearFavourite!=null&&typeof e.yearFavourite!=='boolean')throw new Error('Invalid yearly favourite setting.');
     if(e.isPublic!=null&&typeof e.isPublic!=='boolean')throw new Error('Invalid publication setting.');
     if(e.rating!=null&&e.rating!==''&&(!Number.isFinite(Number(e.rating))||Number(e.rating)<0||Number(e.rating)>5))throw new Error('Invalid rating.');
     if(e.moods!=null&&(!Array.isArray(e.moods)||e.moods.some(x=>typeof x!=='string')))throw new Error('Invalid book moods.');
@@ -1228,7 +1238,7 @@ window.pathosBridge={
     const external=item.provider==='openlibrary'?{openlibraryKey:item.id}:item.provider==='googlebooks'?{googleBooks:item.id}:{tmdb:item.id};
     const existing=findWork({title:item.title,type:item.type,creator:item.creator,year:item.year,external});
     openEntryDialog(existing?{work:existing}:{});
-    const form=$('entryForm');form.elements.status.value=status;
+    const form=$('entryForm');form.elements.status.value=status;updateYearFavouriteField();
     if(!existing){
       ['title','creator','year','type'].forEach(key=>form.elements[key].value=item[key]||'');
       form.elements.cover.value=item.type==='Book'?'':item.cover;
@@ -1292,6 +1302,7 @@ function addExperience(data){
   const w=findOrCreateWork(data);const ed=w.type==='Book'?editionFromData(data):null;
   const e={id:uid(),workId:w.id,startDate:data.startDate||'',endDate:data.endDate||'',loggedDate:data.loggedDate||'',rating:data.rating===''||data.rating==null?'':Number(data.rating),review:data.review||'',quotes:normalizeQuotes(data.quotes||[]),venue:data.venue||'',viewingLanguage:w.type==='Film'?String(data.viewingLanguage||'').trim():'',sourceUrl:safeWebUrl(data.sourceUrl||''),isPublic:data.isPublic!==false,tags:Array.isArray(data.tags)?data.tags:splitTags(data.tags),repeat:Boolean(data.repeat),status:data.status||'completed',source:data.source||'manual',details:data.details||{},edition:ed,...(w.type!=='Book'&&data.cover?{cover:data.cover}:{}),...(w.type==='Book'?{moods:uniqueText(data.moods||[]),pace:normalizePace(data.pace)}:{}),createdAt:new Date().toISOString()};
   if(ed?.cover)w.cover=ed.cover;if(ed?.workKey){w.external=w.external||{};w.external.openlibraryKey=w.external.openlibraryKey||ed.workKey}
+  if(data.yearFavourite===true&&yearFavouriteYear(e))e.yearFavourite=true;
   db.experiences.push(e);return e;
 }
 function importMatches(m){
@@ -1394,6 +1405,7 @@ function workAverageRating(wid){const a=experiencesFor(wid).filter(e=>e.rating!=
 function workLatestDate(wid){return experiencesFor(wid).map(experienceDate).filter(Boolean).sort().pop()||''}
 function reviewWords(e){const text=PathosReview.text(e.review);return text?text.split(/\s+/).length:0}
 function datedYear(e){const d=experienceDate(e);return d&&/^\d{4}/.test(d)?d.slice(0,4):''}
+function yearFavouriteYear(e){return e.status==='planned'?'':datedYear(e)}
 function pct(n,d){return d?Math.round(n/d*100):0}
 function reviewDate(e){return experienceDate(e)||e.loggedDate||''}
 function renderPassageFilters(){
@@ -1420,10 +1432,34 @@ function activeInsightPeriod(){if(insightPeriod)return insightPeriod;const y=cur
 function inInsightPeriod(e){const p=activeInsightPeriod();return p==='all'||datedYear(e)===p}
 function countNoun(n,[one,many]){return `${n.toLocaleString()} ${n===1?one:many}`}
 function monthName(key){const m=String(key).match(/^(\d{4})-(\d{2})/);return m?new Date(`${m[1]}-${m[2]}-01T12:00:00`).toLocaleDateString(undefined,{month:'long'}):''}
+function insightCoverButton(e){
+  const work=workFor(e.workId);
+  const w=work.type==='Book'&&e.edition?{...work,cover:''}:work;
+  return `<button type="button" class="year-cover" data-exp="${esc(e.id)}" title="${esc(w.title)}" aria-label="Open ${esc(w.title)}, ${esc(dateLabel(experienceDate(e)))}">${coverHTML(w,'insight-cover',e)}</button>`;
+}
+function renderYearFavourites(){
+  const year=activeInsightPeriod();
+  const picks=window.pathosCanEdit&&year!=='all'
+    ? datedExperiences().filter(e=>e.yearFavourite===true&&datedYear(e)===year)
+    : [];
+  $('yearFavouritesSection').hidden=!picks.length;
+  $('yearFavouritesHeading').textContent=picks.length?'Favourites of '+year:'';
+  $('yearFavourites').innerHTML=picks.map(insightCoverButton).join('');
+  bindExperienceClicks($('yearFavourites'));
+}
+window.addEventListener('pathos-owner-change',renderYearFavourites);
 function renderInsights(){
-  const period=activeInsightPeriod(),year=currentYear(),allTime=period==='all';
-  $('insightPeriod').innerHTML=[[year,year],['all','All time']].map(([value,label])=>`<button type="button" data-period="${value}" aria-pressed="${period===value}">${label}</button>`).join('');
-  const experienced=db.experiences.filter(e=>e.status!=='planned'&&inInsightPeriod(e));
+  const year=currentYear();
+  const otherYears=[...new Set(db.experiences.filter(e=>e.status!=='planned').map(datedYear).filter(y=>y&&y!==year))].sort((a,b)=>b.localeCompare(a));
+  if(insightPeriod&&insightPeriod!=='all'&&insightPeriod!==year&&!otherYears.includes(insightPeriod))insightPeriod=null;
+  const period=activeInsightPeriod(),allTime=period==='all';
+  const otherYear=otherYears.includes(period);
+  const periodButton=(value,label)=>`<button type="button" data-period="${value}" aria-pressed="${period===value}">${label}</button>`;
+  const yearSelector=otherYears.length?`<select id="insightOtherYear" aria-label="Other years" class="${otherYear?'selected-year':''}">
+    <option value="" disabled${otherYear?'':' selected'}>Other years</option>
+    ${otherYears.map(y=>'<option value="'+y+'"'+(period===y?' selected':'')+'>'+y+'</option>').join('')}</select>`:'';
+  $('insightPeriod').innerHTML=periodButton(year,year)+yearSelector+periodButton('all','All time');
+  const experienced=db.experiences.filter(e=>e.status!=='planned'&&(allTime||datedYear(e)===period));
   const rated=experienced.filter(insightHasRating),reviewed=experienced.filter(insightReview);
   const words=reviewed.reduce((sum,e)=>sum+reviewWords(e),0),five=rated.filter(e=>Number(e.rating)===5).length;
   const avg=rated.length?(rated.reduce((sum,e)=>sum+Number(e.rating),0)/rated.length).toFixed(2):'—';
@@ -1439,7 +1475,8 @@ function renderInsights(){
   const months=new Map();
   if(!allTime)datedExperiences().filter(e=>datedYear(e)===period).forEach(e=>{const key=experienceDate(e).slice(0,7);if(!months.has(key))months.set(key,[]);months.get(key).push(e)});
   $('yearCoversSection').hidden=!months.size;
-  $('yearCovers').innerHTML=[...months].map(([key,list])=>`<div class="year-cover-row"><div class="year-cover-month">${esc(monthName(key)||key)}</div><div class="year-cover-list">${list.map(e=>{const w=workFor(e.workId);return `<button type="button" class="year-cover" data-exp="${esc(e.id)}" title="${esc(w.title)}" aria-label="Open ${esc(w.title)}, ${esc(dateLabel(experienceDate(e)))}">${coverHTML(w,'insight-cover',e)}</button>`}).join('')}</div></div>`).join('');
+  renderYearFavourites();
+  $('yearCovers').innerHTML=[...months].map(([key,list])=>`<div class="year-cover-row"><div class="year-cover-month">${esc(monthName(key)||key)}</div><div class="year-cover-list">${list.map(insightCoverButton).join('')}</div></div>`).join('');
   bindExperienceClicks($('yearCovers'));
   renderRatingDistribution(rated);
   renderRatingByMedium(rated);
@@ -1454,6 +1491,11 @@ $('insightPeriod').addEventListener('click',event=>{
   const button=event.target.closest('[data-period]');if(!button)return;
   insightPeriod=button.dataset.period;renderInsights();
   $('insightPeriod').querySelector(`[data-period="${insightPeriod}"]`)?.focus();
+});
+$('insightPeriod').addEventListener('change',event=>{
+  if(event.target.id!=='insightOtherYear')return;
+  insightPeriod=event.target.value;renderInsights();
+  $('insightOtherYear')?.focus();
 });
 
 function renderDetailStats(kind,id,experiences){
@@ -1665,11 +1707,12 @@ function editionSummary(ed,includeIdentifiers=true){if(!ed)return'';return [ed.p
 function editionLinks(ed){if(!ed)return'';const links=[];if(ed.source==='Hoepli'&&safeWebUrl(ed.sourceUrl))links.push(`<a class="source-link" href="${esc(safeWebUrl(ed.sourceUrl))}" target="_blank" rel="noopener noreferrer">Hoepli ↗</a>`);if(ed.googleBooksId)links.push(`<a class="source-link" href="https://books.google.com/books?id=${encodeURIComponent(ed.googleBooksId)}" target="_blank" rel="noopener noreferrer">Exact edition on Google Books ↗</a>`);if(ed.olid)links.push(`<a class="source-link" href="https://openlibrary.org${esc(ed.olid.startsWith('/')?ed.olid:'/'+ed.olid)}" target="_blank" rel="noopener">Exact edition on Open Library ↗</a>`);else if(ed.isbn)links.push(`<a class="source-link" href="https://openlibrary.org/isbn/${esc(ed.isbn)}" target="_blank" rel="noopener">ISBN on Open Library ↗</a>`);return links.join('')}
 function cardVenue(w,e){return ['Film','Theatre'].includes(w.type)?'':e.venue}
 function experienceHTML(w,e){
+  const favouriteYear=window.pathosCanEdit&&e.yearFavourite===true?yearFavouriteYear(e):'';
   const range=e.startDate&&e.endDate&&e.startDate!==e.endDate?`${dateLabel(e.startDate)} → ${dateLabel(e.endDate)}`:'';
   const edition=editionSummary(e.edition,false);
   const facts=[range,cardVenue(w,e)].filter(Boolean).map(esc).join(' · ');
   const quotes=quotesForExperience(e);
-  return `<article class="experience" id="experience-${esc(e.id)}"${coverAccentAttr(w,e)}><div class="experience-head"><strong class="experience-date">${esc(dateLabel(e.endDate||e.startDate)||STATUS_LABELS[e.status]||'Undated')}</strong>${statusPill(e.status)}${e.repeat?'<span class="pill">repeat</span>':''}${ratingPips(e.rating)}<button type="button" class="btn subtle experience-edit" data-edit="${esc(e.id)}">Edit</button></div>${e.cover?coverHTML(w,'experience-cover',e):''}${facts?`<div class="experience-facts">${facts}</div>`:''}${w.type==='Book'&&(e.moods?.length||e.pace)?`<div class="experience-profile meta">${esc([...(e.moods||[]),e.pace?e.pace[0].toUpperCase()+e.pace.slice(1)+' pace':''].filter(Boolean).join(' · '))}</div>`:''}${e.viewingLanguage?`<div class="experience-language"><strong>Viewing language:</strong> ${esc(e.viewingLanguage)}</div>`:''}${edition?`<div class="experience-edition"><strong>Edition:</strong> ${esc(edition)}</div>`:''}${e.sourceUrl&&w.type!=='Theatre'?`<div class="experience-source">${sourcePageLink(e)}</div>`:''}${e.review?`<div class="experience-review review-rich">${PathosReview.render(e.review)}</div>`:''}${quotes.length?`<div class="experience-passages"><div class="eyebrow">PASSAGES</div>${quotes.map(q=>`<figure class="experience-quote saved-passage"><blockquote>${esc(q.text).replace(/\n/g,'<br>')}</blockquote>${q.note?`<figcaption>${esc(q.note)}</figcaption>`:''}</figure>`).join('')}</div>`:''}${e.tags?.length?`<div class="tag-row">${e.tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>`:''}${e.loggedDate?`<div class="meta small" style="margin-top:8px">Logged/added: ${esc(dateLabel(e.loggedDate))}</div>`:''}</article>`;
+  return `<article class="experience" id="experience-${esc(e.id)}"${coverAccentAttr(w,e)}><div class="experience-head"><strong class="experience-date">${esc(dateLabel(e.endDate||e.startDate)||STATUS_LABELS[e.status]||'Undated')}</strong>${favouriteYear?`<span class="pill">Favourite of ${favouriteYear}</span>`:''}${statusPill(e.status)}${e.repeat?'<span class="pill">repeat</span>':''}${ratingPips(e.rating)}<button type="button" class="btn subtle experience-edit" data-edit="${esc(e.id)}">Edit</button></div>${facts?`<div class="experience-facts">${facts}</div>`:''}${w.type==='Book'&&(e.moods?.length||e.pace)?`<div class="experience-profile meta">${esc([...(e.moods||[]),e.pace?e.pace[0].toUpperCase()+e.pace.slice(1)+' pace':''].filter(Boolean).join(' · '))}</div>`:''}${e.viewingLanguage?`<div class="experience-language"><strong>Viewing language:</strong> ${esc(e.viewingLanguage)}</div>`:''}${edition?`<div class="experience-edition"><strong>Edition:</strong> ${esc(edition)}</div>`:''}${e.sourceUrl&&w.type!=='Theatre'?`<div class="experience-source">${sourcePageLink(e)}</div>`:''}${e.review?`<div class="experience-review review-rich">${PathosReview.render(e.review)}</div>`:''}${quotes.length?`<div class="experience-passages"><div class="eyebrow">PASSAGES</div>${quotes.map(q=>`<figure class="experience-quote saved-passage"><blockquote>${esc(q.text).replace(/\n/g,'<br>')}</blockquote>${q.note?`<figcaption>${esc(q.note)}</figcaption>`:''}</figure>`).join('')}</div>`:''}${e.tags?.length?`<div class="tag-row">${e.tags.map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>`:''}${e.loggedDate?`<div class="meta small" style="margin-top:8px">Logged/added: ${esc(dateLabel(e.loggedDate))}</div>`:''}</article>`;
 }
 function renderWorkPage(id){
   const w=workFor(id);if(!w)return false;const ex=experiencesFor(id),latest=ex[0];
@@ -1787,7 +1830,7 @@ async function findPageImages(automatic=false){
       button.onclick=async()=>{
         const existing=f.elements.cover.value.trim(),chosen=images[index].url;
         if(existing&&existing!==chosen&&safeWebUrl(existing)!==source&&!confirm('Replace the current cover with this image?'))return;
-        const revision=pageImageRevision;const stored=await selectExperienceCover(signal=>storedRemoteCover(chosen,signal));if(!stored||revision!==pageImageRevision)return;
+        const revision=pageImageRevision;const stored=await selectCover(signal=>storedRemoteCover(chosen,signal));if(!stored||revision!==pageImageRevision)return;
         $('pageImageResults').querySelectorAll('button').forEach(node=>node.setAttribute('aria-pressed',String(node===button)));
         $('pageImageStatus').textContent='Image stored in the form. Save the entry to keep it in your archive.';
       };
@@ -1803,6 +1846,13 @@ $('entryForm').elements.sourceUrl.addEventListener('change',()=>findPageImages(t
 $('entryForm').elements.sourceUrl.addEventListener('input',resetPageImages);
 $('entryDialog').addEventListener('close',()=>{if(!$('entryDialog').open)resetPageImages();});
 const SINGLE_DATE_MEDIA={Film:'Watched on',Theatre:'Attended on',Concert:'Attended on',Exhibition:'Visited on',Opera:'Attended on'};
+function updateYearFavouriteField(){
+  const fields=$('entryForm').elements;
+  const year=yearFavouriteYear({startDate:fields.startDate.value,endDate:fields.endDate.value,status:fields.status.value});
+  $('yearFavouriteField').hidden=!year;
+  $('yearFavouriteLabel').textContent=year?'Favourite of '+year:'';
+  fields.yearFavourite.disabled=!year;
+}
 function updateDateFields(){
   const f=$('entryForm');if(!f)return;const type=f.elements.type.value;const sourceLabel=$('sourceUrlLabel');if(sourceLabel)sourceLabel.textContent=['Theatre','Concert','Opera','Exhibition'].includes(type)?'Official event / production page':'Reference / source page';const startField=$('startDateField'),endField=$('endDateField'),start=f.elements.startDate,end=f.elements.endDate;const singleLabel=SINGLE_DATE_MEDIA[type]||'';updatePageImageControls();
   if(singleLabel){
@@ -1811,6 +1861,7 @@ function updateDateFields(){
     startField?.classList.remove('hidden');if($('startDateLabel'))$('startDateLabel').textContent='Started';if($('endDateLabel'))$('endDateLabel').textContent=type==='Book'?'Finished':type==='Videogame'?'Finished':type==='TV'?'Finished':type==='Podcast'?'Finished':'Finished';
   }
   validateDateOrder(false);
+  updateYearFavouriteField();
 }
 function validateDateOrder(report=false){
   const f=$('entryForm');if(!f)return true;const type=f.elements.type.value,start=f.elements.startDate,end=f.elements.endDate,err=$('dateOrderError');
@@ -1821,10 +1872,10 @@ function validateDateOrder(report=false){
   if(bad&&report)end.reportValidity();return !bad;
 }
 function updateEditionPanel(){const f=$('entryForm');if(!f)return;$('viewingLanguageField').classList.toggle('hidden',f.elements.type.value!=='Film');const show=f.elements.type.value==='Book';$('bookProfileDetails').classList.toggle('hidden',!show);$('bookOwnedField').classList.toggle('hidden',!show);$('bookEditionDetails')?.classList.toggle('hidden',!show);$('editionPanel')?.classList.toggle('hidden',!show);if(show)renderEditionPreview()}
-function clearEditionForm(){const f=$('entryForm');if(!f)return;['editionTitle','editionGoogleBooksId','editionSourceUrl','editionIsbn','editionEan','editionOtherType','editionOtherId','editionSourceId','editionPublisher','editionSeries','editionSeriesNumber','editionYear','editionLanguage','editionFormat','editionPages','editionCover','editionOlid','editionWorkKey'].forEach(k=>{if(f.elements[k])f.elements[k].value=''});selectedEdition=null;cancelEditionLookup();editionCandidates=[];editionWorkKey='';editionNext=null;editionVisible=30;$('editionSearch').value='';$('editionLanguageFilter').value='';$('editionPublisherFilter').value='';$('editionResults')?.classList.add('hidden');if($('editionResults'))$('editionResults').innerHTML='';if($('editionCurrent'))$('editionCurrent').textContent='';renderEditionPreview()}
+function clearEditionForm(){const f=$('entryForm');if(!f)return;resetCoverTask();['editionTitle','editionGoogleBooksId','editionSourceUrl','editionIsbn','editionEan','editionOtherType','editionOtherId','editionSourceId','editionPublisher','editionSeries','editionSeriesNumber','editionYear','editionLanguage','editionFormat','editionPages','editionCover','editionOlid','editionWorkKey'].forEach(k=>{if(f.elements[k])f.elements[k].value=''});selectedEdition=null;cancelEditionLookup();editionCandidates=[];editionWorkKey='';editionNext=null;editionVisible=30;$('editionSearch').value='';$('editionLanguageFilter').value='';$('editionPublisherFilter').value='';$('editionResults')?.classList.add('hidden');if($('editionResults'))$('editionResults').innerHTML='';if($('editionCurrent'))$('editionCurrent').textContent='';renderEditionPreview()}
 function editionFromForm(){const f=$('entryForm');return normalizeEdition({title:f.elements.editionTitle?.value,googleBooksId:f.elements.editionGoogleBooksId?.value,sourceUrl:f.elements.editionSourceUrl?.value,isbn:f.elements.editionIsbn?.value,ean:f.elements.editionEan?.value,identifierType:f.elements.editionOtherType?.value,identifierValue:f.elements.editionOtherId?.value,sourceId:f.elements.editionSourceId?.value,publisher:f.elements.editionPublisher?.value,series:f.elements.editionSeries?.value,seriesNumber:f.elements.editionSeriesNumber?.value,publishYear:f.elements.editionYear?.value,language:canonicalDetail(f.elements.editionLanguage?.value,'languages'),format:f.elements.editionFormat?.value,pages:f.elements.editionPages?.value,cover:f.elements.editionCover?.value,olid:f.elements.editionOlid?.value,workKey:f.elements.editionWorkKey?.value,contributors:selectedEdition?.contributors||'',printing:selectedEdition?.printing||'',source:selectedEdition?.source||'manual'})}
-function renderEditionPreview(){const box=$('editionCoverPreview');if(!box)return;const url=$('entryForm')?.elements?.editionCover?.value?.trim()||'';box.innerHTML=url?`<img src="${esc(url)}" alt="">`:'📚';const img=box.querySelector('img');if(img){img.onload=()=>{box.title='Exact edition cover'};img.onerror=()=>{box.textContent='📚';box.title='That cover URL did not return an image';const cur=$('editionCurrent');if(cur&&!/Loading|Looking up/.test(cur.textContent||''))cur.textContent='That cover URL does not return an image. You can choose your own cover below.'}}}
-function fillEditionForm(ed){ed=normalizeEdition(ed);if(!ed)return;selectedEdition=ed;const f=$('entryForm');const vals={editionTitle:ed.title,editionGoogleBooksId:ed.googleBooksId,editionSourceUrl:ed.sourceUrl,editionIsbn:ed.isbn,editionEan:ed.ean,editionOtherType:ed.identifierType,editionOtherId:ed.identifierValue,editionSourceId:ed.sourceId,editionPublisher:ed.publisher,editionSeries:ed.series,editionSeriesNumber:ed.seriesNumber,editionYear:ed.publishYear,editionLanguage:languageLabel(ed.language),editionFormat:ed.format,editionPages:ed.pages,editionCover:ed.cover,editionOlid:ed.olid,editionWorkKey:ed.workKey};Object.entries(vals).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});$('editionCurrent').innerHTML=esc(editionSummary(ed)||'Edition selected')+' '+editionLinks(ed);renderEditionPreview()}
+function renderEditionPreview(){const box=$('editionCoverPreview');if(!box)return;const url=$('editionCoverInput').value.trim();$('copyEditionCover').hidden=!safeWebUrl(url);box.innerHTML=url?`<img src="${esc(url)}" alt="">`:'📚';const img=box.querySelector('img');if(img){img.onload=()=>{box.title='Exact edition cover'};img.onerror=()=>{box.textContent='📚';box.title='That cover URL did not return an image';const cur=$('editionCurrent');if(cur&&!/Loading|Looking up/.test(cur.textContent||''))cur.textContent='That cover URL does not return an image. You can choose your own cover below.'}}}
+function fillEditionForm(ed){ed=normalizeEdition(ed);if(!ed)return;resetCoverTask();selectedEdition=ed;const f=$('entryForm');const vals={editionTitle:ed.title,editionGoogleBooksId:ed.googleBooksId,editionSourceUrl:ed.sourceUrl,editionIsbn:ed.isbn,editionEan:ed.ean,editionOtherType:ed.identifierType,editionOtherId:ed.identifierValue,editionSourceId:ed.sourceId,editionPublisher:ed.publisher,editionSeries:ed.series,editionSeriesNumber:ed.seriesNumber,editionYear:ed.publishYear,editionLanguage:languageLabel(ed.language),editionFormat:ed.format,editionPages:ed.pages,editionCover:ed.cover,editionOlid:ed.olid,editionWorkKey:ed.workKey};Object.entries(vals).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v||''});$('editionCurrent').innerHTML=esc(editionSummary(ed)||'Edition selected')+' '+editionLinks(ed);renderEditionPreview()}
 function editionSearchText(ed){return norm([ed.isbn,ed.ean,ed.identifierType,ed.identifierValue,ed.sourceId,ed.title,ed.googleBooksId,ed.publisher,ed.series,ed.seriesNumber,ed.publishYear,ed.language,languageLabel(ed.language),ed.format,ed.pages,ed.olid].filter(Boolean).join(' '))}
 async function selectEntryEdition(edition, exactLookup){
   cancelEditionLookup();
@@ -1861,7 +1912,15 @@ async function editionLookup(){
   const wk=editionWorkKey||$('entryForm').elements.editionWorkKey?.value||selectedCatalogItem?.external?.openlibraryKey||'';if(wk)await loadEditionsForWork(wk);else $('editionCurrent').textContent='Choose an Open Library work or enter an ISBN. You can also enter the edition manually.';
 }
 let coverTaskRevision=0,coverTaskBusy=false,coverTaskRequest=null;
-function resetCoverTask(){coverTaskRevision++;coverTaskRequest?.abort();coverTaskRequest=null;coverTaskBusy=false;$('experienceCoverStatus').textContent='';}
+function resetCoverTask(){
+  coverTaskRevision++;
+  coverTaskRequest?.abort();
+  coverTaskRequest=null;
+  coverTaskBusy=false;
+  $('experienceCoverStatus').textContent='';
+  $('editionCoverStatus').textContent='';
+  $('copyEditionCover').disabled=false;
+}
 function renderExperienceCover(){const url=$('entryForm').elements.cover.value.trim(),box=$('experienceCoverPreview'),input=$('experienceCoverInput');input.value=safeWebUrl(url);input.placeholder=url.startsWith('data:')?'Replace with an image URL':'Image URL';box.hidden=!url;box.innerHTML=url?'<img src="'+esc(url)+'" alt="Selected cover">':'';}
 async function storedRemoteCover(url,signal){
  const response=await fetch('/api/pathos/page-images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,mode:'store'}),signal});
@@ -1869,16 +1928,38 @@ async function storedRemoteCover(url,signal){
  if(!/^data:image\/(?:png|jpeg|webp|gif|avif);base64,/.test(result.dataUrl||''))throw new Error('That link did not return a supported image.');
  const blob=await (await fetch(result.dataUrl)).blob();return compressCover(blob);
 }
-async function selectExperienceCover(load){
- resetCoverTask();const revision=coverTaskRevision,controller=new AbortController();coverTaskRequest=controller;coverTaskBusy=true;
- const previous=$('entryForm').elements.cover.value;$('experienceCoverStatus').textContent='Storing image…';
- const timeout=setTimeout(()=>controller.abort(),15000);
- try{const url=await load(controller.signal);if(revision!==coverTaskRevision||!$('entryDialog').open||!window.pathosCanEdit||$('entryForm').elements.cover.value!==previous)return false;
- $('entryForm').elements.cover.value=url;renderExperienceCover();$('experienceCoverStatus').textContent='Image ready. Save to keep it with this experience and in backups.';return true;
- }catch(error){if(revision===coverTaskRevision)$('experienceCoverStatus').textContent='Could not store that image. Upload your own image or try again.';return false;}
- finally{clearTimeout(timeout);if(revision===coverTaskRevision){coverTaskBusy=false;coverTaskRequest=null;}}
+async function selectCover(load, edition=false){
+  if(!window.pathosCanEdit||archiveBusy||!$('entryDialog').open)return false;
+  resetCoverTask();
+  const revision=coverTaskRevision,controller=new AbortController();
+  const field=$('entryForm').elements[edition?'editionCover':'cover'];
+  const status=$(edition?'editionCoverStatus':'experienceCoverStatus');
+  const previous=field.value;
+  coverTaskRequest=controller;
+  coverTaskBusy=true;
+  if(edition)$('copyEditionCover').disabled=true;
+  status.textContent=edition?'Preparing image…':'Storing image…';
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const url=await load(controller.signal);
+    if(revision!==coverTaskRevision||!$('entryDialog').open||!window.pathosCanEdit||field.value!==previous)return false;
+    field.value=url;
+    if(edition)renderEditionPreview();else renderExperienceCover();
+    status.textContent=edition?'Image ready. Save to include it in your archive and backups.':'Image ready. Save to keep it with this experience and in backups.';
+    return true;
+  }catch{
+    if(revision===coverTaskRevision)status.textContent=edition?'Could not save a copy. Try again or choose an image file.':'Could not store that image. Upload your own image or try again.';
+    return false;
+  }finally{
+    clearTimeout(timeout);
+    if(revision===coverTaskRevision){
+      coverTaskBusy=false;
+      coverTaskRequest=null;
+      if(edition)$('copyEditionCover').disabled=false;
+    }
+  }
 }
-$('experienceCoverFile').addEventListener('change',async event=>{const file=event.target.files?.[0];event.target.value='';if(file)await selectExperienceCover(()=>compressCover(file));});
+$('experienceCoverFile').addEventListener('change',async event=>{const file=event.target.files?.[0];event.target.value='';if(file)await selectCover(()=>compressCover(file));});
 $('experienceCoverInput').addEventListener('input',event=>{resetCoverTask();$('entryForm').elements.cover.value=event.target.value;const box=$('experienceCoverPreview');box.hidden=true;box.innerHTML='';});
 $('entryDialog').addEventListener('close',()=>{resetCoverTask();closeVocabularySuggestions();});
 async function compressCover(file,maxWidth=600,maxHeight=900){if(!file)return'';const bmp=await createImageBitmap(file);const scale=Math.min(1,maxWidth/bmp.width,maxHeight/bmp.height);const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();return c.toDataURL('image/jpeg',.78)}
@@ -1948,7 +2029,7 @@ function openEntryDialog(opts={}){
 function openExperience(id){
   if(archiveBusy)return;
   if(!window.pathosCanEdit){const item=db.experiences.find(x=>x.id===id);if(item)openWork(item.workId);return;}
-  const e=db.experiences.find(x=>x.id===id);if(!e)return;const w=workFor(e.workId);if(!w)return;editingExperienceId=id;const f=$('entryForm');f.reset();clearEditionForm();Object.entries({title:w.title,type:w.type,creator:w.creator,year:w.year,cover:e.cover||w.cover,status:e.status||'completed',startDate:e.startDate,endDate:e.endDate,rating:e.rating,venue:e.venue,viewingLanguage:e.viewingLanguage,sourceUrl:e.sourceUrl||'',tags:(e.tags||[]).join(', '),review:e.review}).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v??''});fillWorkFlags(w);fillBookProfile(w,e);f.elements.repeat.checked=e.repeat;f.elements.isPrivate.checked=!e.isPublic;renderQuoteEditor(e.quotes||[]);if(e.edition)fillEditionForm(e.edition);selectedCatalogItem=localItemFromWork(w);attachCatalogueSearch();setCatalogHint();updateEditionPanel();updateDateFields();resetFormSections(true);$('entryDialogTitle').textContent='Edit experience';$('cancelBtn').textContent='Cancel';$('deleteBtn').classList.remove('hidden');$('entryDialog').showModal();void findPageImages(true);
+  const e=db.experiences.find(x=>x.id===id);if(!e)return;const w=workFor(e.workId);if(!w)return;editingExperienceId=id;const f=$('entryForm');f.reset();clearEditionForm();Object.entries({title:w.title,type:w.type,creator:w.creator,year:w.year,cover:e.cover||w.cover,status:e.status||'completed',startDate:e.startDate,endDate:e.endDate,rating:e.rating,venue:e.venue,viewingLanguage:e.viewingLanguage,sourceUrl:e.sourceUrl||'',tags:(e.tags||[]).join(', '),review:e.review}).forEach(([k,v])=>{if(f.elements[k])f.elements[k].value=v??''});fillWorkFlags(w);fillBookProfile(w,e);f.elements.repeat.checked=e.repeat;f.elements.yearFavourite.checked=e.yearFavourite===true;f.elements.isPrivate.checked=!e.isPublic;renderQuoteEditor(e.quotes||[]);if(e.edition)fillEditionForm(e.edition);selectedCatalogItem=localItemFromWork(w);attachCatalogueSearch();setCatalogHint();updateEditionPanel();updateDateFields();resetFormSections(true);$('entryDialogTitle').textContent='Edit experience';$('cancelBtn').textContent='Cancel';$('deleteBtn').classList.remove('hidden');$('entryDialog').showModal();void findPageImages(true);
 }
 const reviewEditor=PathosReview.attach($('reviewEditor'));
 $('entryForm').addEventListener('submit',async ev=>{if(!window.pathosCanEdit||archiveBusy){ev.preventDefault();return;}
@@ -1962,14 +2043,18 @@ $('entryForm').addEventListener('submit',async ev=>{if(!window.pathosCanEdit||ar
     return;
   }
   if(coverTaskBusy){toast('Wait for the cover image to finish.');return;}
-  const cover=form.elements.cover.value.trim();if(pageImagesAllowed()&&safeWebUrl(cover)&&safeWebUrl(cover)!==safeWebUrl(form.elements.sourceUrl.value)){if(!await selectExperienceCover(signal=>storedRemoteCover(cover,signal)))return;}const f=new FormData(form);let data=Object.fromEntries(f.entries());if(SINGLE_DATE_MEDIA[data.type])data.startDate='';if(!validateDateOrder(true))return;data.venue=canonicalDetail(f.get('venue'),'venues');data.viewingLanguage=canonicalDetail(f.get('viewingLanguage'),'languages');data.repeat=f.get('repeat')==='on';data.tags=canonicalTerms(f.get('tags'),'tags');if(data.type==='Book'){data.genres=canonicalTerms(f.get('bookGenres'),'genres');data.moods=canonicalTerms(f.get('bookMoods'),'moods');data.pace=normalizePace(f.get('bookPace'));}data.liked=f.get('liked')==='on';data.owned=f.get('owned')==='on';data.isPublic=f.get('isPrivate')!=='on';data.quotes=quotesFromEditor();data=mergeSelectedCatalog(data);if(data.type==='Book')data.edition=editionFromForm();
+  const cover=form.elements.cover.value.trim();if(pageImagesAllowed()&&safeWebUrl(cover)&&safeWebUrl(cover)!==safeWebUrl(form.elements.sourceUrl.value)){if(!await selectCover(signal=>storedRemoteCover(cover,signal)))return;}const f=new FormData(form);let data=Object.fromEntries(f.entries());if(SINGLE_DATE_MEDIA[data.type])data.startDate='';if(!validateDateOrder(true))return;data.venue=canonicalDetail(f.get('venue'),'venues');data.viewingLanguage=canonicalDetail(f.get('viewingLanguage'),'languages');data.repeat=f.get('repeat')==='on';data.tags=canonicalTerms(f.get('tags'),'tags');if(data.type==='Book'){data.genres=canonicalTerms(f.get('bookGenres'),'genres');data.moods=canonicalTerms(f.get('bookMoods'),'moods');data.pace=normalizePace(f.get('bookPace'));}data.liked=f.get('liked')==='on';data.owned=f.get('owned')==='on';data.isPublic=f.get('isPrivate')!=='on';data.quotes=quotesFromEditor();data=mergeSelectedCatalog(data);if(data.type==='Book')data.edition=editionFromForm();
+  data.yearFavourite=form.elements.yearFavourite.checked;
   if(editingExperienceId){
     const e=db.experiences.find(x=>x.id===editingExperienceId),oldWork=workFor(e.workId);
     const oldIsbn=oldWork?.type==='Book'&&catalogue?.isbnInTitle(oldWork.title);
     const correctsIsbnTitle=oldIsbn&&(!selectedCatalogItem||selectedCatalogItem.provider==='local'&&selectedCatalogItem.id===oldWork.id||catalogue.isbn13(selectedCatalogItem.suggestedEdition?.isbn)===oldIsbn);
     if(oldWork&&(norm(oldWork.title)===norm(data.title)||correctsIsbnTitle)){Object.assign(oldWork,{title:data.title,type:data.type,creator:data.creator,year:data.year,cover:data.type==='Book'?(data.cover||oldWork.cover):oldWork.cover});oldWork.external=Object.assign(oldWork.external||{},data.external||{});oldWork.sourceMetadata=Object.assign(oldWork.sourceMetadata||{},data.sourceMetadata||{});oldWork.aliases=uniqueText([...(oldWork.aliases||[]),...(data.aliases||[])])}
     else e.workId=findOrCreateWork(data).id;
-    Object.assign(e,{startDate:data.startDate,endDate:data.endDate,rating:data.rating===''?'':Number(data.rating),venue:data.venue,viewingLanguage:data.type==='Film'?String(data.viewingLanguage||'').trim():'',sourceUrl:safeWebUrl(data.sourceUrl||''),isPublic:data.isPublic!==false,review:data.review,tags:data.tags,repeat:data.repeat,status:data.status||'completed',quotes:normalizeQuotes(data.quotes||[]),edition:data.type==='Book'?normalizeEdition(data.edition):null,...(data.type!=='Book'?{cover:data.cover||''}:{}),...(data.type==='Book'?{moods:uniqueText(data.moods||[]),pace:normalizePace(data.pace)}:{})});const w=workFor(e.workId);saveWorkFlags(w,data);if(e.edition?.cover&&w)w.cover=e.edition.cover;toast('Saving changes…')
+    Object.assign(e,{startDate:data.startDate,endDate:data.endDate,rating:data.rating===''?'':Number(data.rating),venue:data.venue,viewingLanguage:data.type==='Film'?String(data.viewingLanguage||'').trim():'',sourceUrl:safeWebUrl(data.sourceUrl||''),isPublic:data.isPublic!==false,review:data.review,tags:data.tags,repeat:data.repeat,status:data.status||'completed',quotes:normalizeQuotes(data.quotes||[]),edition:data.type==='Book'?normalizeEdition(data.edition):null,...(data.type!=='Book'?{cover:data.cover||''}:{}),...(data.type==='Book'?{moods:uniqueText(data.moods||[]),pace:normalizePace(data.pace)}:{})});
+    if(!data.yearFavourite)delete e.yearFavourite;
+    else if(yearFavouriteYear(e))e.yearFavourite=true;
+    const w=workFor(e.workId);saveWorkFlags(w,data);if(e.edition?.cover&&w)w.cover=e.edition.cover;toast('Saving changes…')
   }
   else{const added=addExperience(data);saveWorkFlags(workFor(added.workId),data);toast('Saving experience…')}$('entryDialog').close();saveDb();
 });
@@ -2042,14 +2127,24 @@ $('addQuoteBtn')?.addEventListener('click',()=>setTimeout(updateFormSections,0))
 $('quoteEditorList')?.addEventListener('input',updateFormSections);
 $('quoteEditorList')?.addEventListener('click',()=>setTimeout(updateFormSections,0));
 $('editionPanel')?.addEventListener('input',updateFormSections);
-if($('startDateInput'))$('startDateInput').addEventListener('input',()=>validateDateOrder(false));
+$('entryForm').elements.status.addEventListener('change',updateYearFavouriteField);
+$('startDateInput').addEventListener('input',()=>{validateDateOrder(false);updateYearFavouriteField();});
 if($('endDateInput'))$('endDateInput').addEventListener('input',()=>{
  const f=$('entryForm');if(validateDateOrder(false)&&f.elements.type.value==='Book'&&f.elements.endDate.value)f.elements.status.value='completed';
+ updateYearFavouriteField();
 });
 if($('editionLookupBtn'))$('editionLookupBtn').onclick=editionLookup;
 if($('editionSearch'))$('editionSearch').addEventListener('input',()=>{if(editionCandidates.length)renderEditionResults($('editionSearch').value)});
-if($('editionCoverInput'))$('editionCoverInput').addEventListener('input',renderEditionPreview);
-if($('editionCoverFile'))$('editionCoverFile').addEventListener('change',async ev=>{const file=ev.target.files?.[0];if(!file)return;try{$('editionCurrent').textContent='Compressing your cover…';const url=await compressCover(file);$('entryForm').elements.editionCover.value=url;renderEditionPreview();$('editionCurrent').textContent='Custom cover selected. It will be stored with this reading and included in backups.'}catch{$('editionCurrent').textContent='Could not read that image.'}ev.target.value=''});
+$('editionCoverInput').addEventListener('input',()=>{resetCoverTask();renderEditionPreview();});
+$('copyEditionCover').addEventListener('click',()=>{
+  const url=safeWebUrl($('editionCoverInput').value);
+  if(url&&!coverTaskBusy)void selectCover(signal=>storedRemoteCover(url,signal),true);
+});
+$('editionCoverFile').addEventListener('change',event=>{
+  const file=event.target.files?.[0];
+  event.target.value='';
+  if(file)void selectCover(()=>compressCover(file),true);
+});
 $('saveGoogleBooksBtn').onclick=()=>{const value=$('googleBooksKeyInput').value.trim();if(value&&!/^[A-Za-z0-9_-]{20,200}$/.test(value)){toast('Check your Google Books API key');return}if(value)localStorage.setItem(GOOGLE_BOOKS_KEY,value);else localStorage.removeItem(GOOGLE_BOOKS_KEY);renderMetadataKpis();setCatalogHint();toast(value?'Google Books key saved':'Google Books key removed')};
 for(const id of ['editionLanguageFilter','editionPublisherFilter'])$(id).addEventListener('input',()=>{cancelEditionLookup();editionNext=null;editionVisible=30;renderEditionResults($('editionSearch').value)});
 if($('saveTmdbBtn'))$('saveTmdbBtn').onclick=()=>{const v=$('tmdbTokenInput').value.trim();if(v)localStorage.setItem(TMDB_TOKEN_KEY,v);else localStorage.removeItem(TMDB_TOKEN_KEY);renderMetadataKpis();setCatalogHint();toast(v?'TMDB token saved':'TMDB token removed')};

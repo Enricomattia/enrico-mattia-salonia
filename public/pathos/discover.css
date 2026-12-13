@@ -6,6 +6,17 @@ body:not(.pathos-owner) #discoverBtn{display:none!important}
 .discover-search .input{min-width:0;width:100%}
 .discover-book-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin-bottom:12px;font-size:12px;color:var(--muted)}
 .discover-book-filters label{min-width:0}.discover-book-filters .input{width:100%;min-width:0;margin-top:4px}
+.discover-modes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.discover-modes [aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.discover-ask{display:grid;gap:12px;margin-bottom:14px}
+.discover-ask .field{margin:0}
+.discover-ask textarea{resize:vertical;min-height:0}
+.discover-ask #discoveryAskType{width:min(100%,14rem)}
+.discover-ask p{margin:0}
+.discover-result.discover-recommendation{cursor:default}
+.discover-result.discover-recommendation:hover{border-color:var(--line);background:var(--paper)}
+.discover-recommendation-title{display:block;text-align:left;overflow-wrap:anywhere;font-weight:650}
+.discover-reason{display:block;margin:7px 0 10px;overflow-wrap:anywhere}
 .discover-status{min-height:22px;color:var(--muted);font-size:13px;margin:8px 0}
 .discover-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .discover-result{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:start;width:100%;padding:14px;border:1px solid var(--line);background:var(--paper);border-radius:3px;text-align:left;cursor:pointer}
