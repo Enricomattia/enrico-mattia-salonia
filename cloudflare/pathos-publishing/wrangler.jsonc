@@ -24,7 +24,7 @@
       "workers_dev": true,
       "preview_urls": false,
       "vars": {
-        "PATHOS_APP_ORIGIN": "https://deploy-preview-52--astonishing-choux-4647df.netlify.app"
+        "PATHOS_APP_ORIGIN": "https://deploy-preview-53--astonishing-choux-4647df.netlify.app"
       },
       "d1_databases": [
         {
@@ -32,7 +32,27 @@
           "database_name": "pathos-publishing-preview",
           "database_id": "0a9d4dba-c1ad-4f1b-90c4-f8df95c828db"
         }
+      ],
+      "ratelimits": [
+        {
+          "name": "CREATE_RATE_LIMIT",
+          "namespace_id": "521002",
+          "simple": {
+            "limit": 10,
+            "period": 60
+          }
+        }
       ]
     }
-  }
+  },
+  "ratelimits": [
+    {
+      "name": "CREATE_RATE_LIMIT",
+      "namespace_id": "521001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ]
 }

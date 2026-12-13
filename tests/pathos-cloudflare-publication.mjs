@@ -6,15 +6,14 @@ import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
 import {chromium} from 'playwright';
 import {buildReader} from '../cloudflare/pathos-publishing/build-reader.mjs';
-import {servePublication,inviteHash,publicationId} from '../cloudflare/pathos-publishing/publication.mjs';
+import {servePublication,publicationId} from '../cloudflare/pathos-publishing/publication.mjs';
 import {projectArchive} from '../public/pathos-personal/publish-core.mjs';
-import {friendAddress} from '../public/pathos-personal/public-profile.mjs';
+import {friendAddress,publicProfile} from '../public/pathos-personal/public-profile.mjs';
 import {cloudflareOrigin,newRecoveryCode} from '../public/pathos-personal/publish-cloudflare.mjs';
 
 const schema=await readFile(new URL('../cloudflare/pathos-publishing/migrations/0001_publications.sql',import.meta.url),'utf8');
+const openSchema=await readFile(new URL('../cloudflare/pathos-publishing/migrations/0002_open_publications.sql',import.meta.url),'utf8');
 const reader=await buildReader();
-const invite='1234567890abcdef1234567890abcdef';
-const otherInvite='abcdef1234567890abcdef1234567890';
 const archive={
   schemaVersion:6,
   works:[
@@ -30,7 +29,7 @@ const snapshot=projectArchive(archive,['public-entry'],{title:'Synthetic public 
 
 test('the preview app only accepts a preview Worker and the production app only accepts a production Worker',()=>{
   const production='https://enricomattiasalonia.com';
-  const preview='https://deploy-preview-52--astonishing-choux-4647df.netlify.app';
+  const preview='https://deploy-preview-53--astonishing-choux-4647df.netlify.app';
   const prodWorker='https://pathos-publishing.example.workers.dev';
   const previewWorker='https://pathos-publishing-preview.example.workers.dev';
   assert.equal(cloudflareOrigin(prodWorker,production),prodWorker);
@@ -39,50 +38,68 @@ test('the preview app only accepts a preview Worker and the production app only 
   assert.equal(cloudflareOrigin(prodWorker,preview),'');
 });
 
-async function database(){
+function database(legacy){
   const raw=new DatabaseSync(':memory:');
   raw.exec(schema);
-  const insert=raw.prepare('INSERT INTO publications (slot, invite_hash) VALUES (?, ?)');
-  insert.run(1,await inviteHash(invite));
-  insert.run(2,await inviteHash(otherInvite));
-  assert.throws(()=>insert.run(21,'outside-the-pilot'),/CHECK constraint/);
+  if(legacy){
+    raw.prepare('INSERT INTO publications (slot, invite_hash, publication_id, revision, snapshot, profile) VALUES (1, ?, ?, ?, ?, ?)')
+      .run('retired-test-invite-hash',legacy.id,legacy.revision,JSON.stringify(snapshot),JSON.stringify(publicProfile(snapshot)));
+  }
+  raw.exec(openSchema);
+  const state={sizeAfter:16_384,allowCreate:true};
+  const CREATE_RATE_LIMIT={limit:async()=>({success:state.allowCreate})};
   const DB={
     prepare(sql){
       const stmt=raw.prepare(sql);
-      return {bind(...values){
-        return {first:async()=>stmt.get(...values)??null,run:async()=>({meta:{changes:stmt.run(...values).changes}})};
-      }};
+      return {
+        all:async()=>({results:stmt.all(),meta:{size_after:state.sizeAfter}}),
+        bind(...values){
+          return {
+            first:async()=>stmt.get(...values)??null,
+            all:async()=>({results:stmt.all(...values),meta:{size_after:state.sizeAfter}})
+          };
+        }
+      };
     }
   };
-  return {raw,DB};
+  return {raw,DB,state,CREATE_RATE_LIMIT};
 }
 
-test('Cloudflare publication accepts one invite, serves only its public copy and checks every change against the previous revision',async()=>{
-  const {raw,DB}=await database();
-  try{
-    const origin='https://pathos.example';
-    const service='https://pathos-publishing.example.workers.dev';
-    const env={PATHOS_APP_ORIGIN:origin,DB};
-    const key=newRecoveryCode(),id=await publicationId(key);
-    const manage=(method,expected,value,{access=key,caller=origin,target=id}={})=>servePublication(new Request(service+'/publication/'+target,{
+const origin='https://pathos.example';
+const service='https://pathos-publishing.example.workers.dev';
+async function publisher(database,key=newRecoveryCode()){
+  const id=await publicationId(key);
+  const env={PATHOS_APP_ORIGIN:origin,DB:database.DB,CREATE_RATE_LIMIT:database.CREATE_RATE_LIMIT};
+  return {
+    id,
+    manage:(method,expected,value,{access=key,caller=origin}={})=>servePublication(new Request(service+'/publication/'+id,{
       method,headers:{Origin:caller,Authorization:'Bearer '+access,'Content-Type':'application/json','X-Pathos-Revision':expected||''},
       body:value&&JSON.stringify(value)
-    }),env,reader);
-    const read=(suffix='',method='GET')=>servePublication(new Request(service+'/diary/'+id+suffix,{method}),env,reader);
+    }),env,reader),
+    read:(suffix='',method='GET')=>servePublication(new Request(service+'/diary/'+id+suffix,{method}),env,reader)
+  };
+}
+
+test('Cloudflare publishes without a code, serves only its public copy and checks every change against the previous revision',async()=>{
+  const db=database();
+  try{
+    const {id,manage,read}=await publisher(db);
     assert.deepEqual(await (await manage('GET')).json(),{published:false,revision:null});
-    assert.equal((await manage('PUT','new',{snapshot,invite},{caller:'https://other.example'})).status,403);
-    assert.equal((await manage('PUT','new',{snapshot,invite},{access:newRecoveryCode()})).status,403);
-    assert.equal((await manage('PUT','new',{snapshot:{...snapshot,archive},invite})).status,400);
+    assert.equal((await manage('PUT','new',{snapshot},{caller:'https://other.example'})).status,403);
+    assert.equal((await manage('PUT','new',{snapshot},{access:newRecoveryCode()})).status,403);
+    assert.equal((await manage('PUT','new',{snapshot:{...snapshot,archive}})).status,400);
     const oversized={...snapshot,experiences:[{...snapshot.experiences[0],review:'x'.repeat(1_000_000)}]};
-    assert.equal((await manage('PUT','new',{snapshot:oversized,invite})).status,413);
+    assert.equal((await manage('PUT','new',{snapshot:oversized})).status,413);
     assert.equal((await read()).status,404);
-    const created=await manage('PUT','new',{snapshot,invite});
+    db.state.allowCreate=false;
+    assert.equal((await manage('PUT','new',{snapshot})).status,429);
+    db.state.allowCreate=true;
+    const created=await manage('PUT','new',{snapshot});
     assert.equal(created.status,201);
     assert.equal(created.headers.get('Access-Control-Allow-Origin'),origin);
     const original=await created.json();
-    assert.equal((await manage('PUT','new',{snapshot,invite})).status,409);
-    const nextKey=newRecoveryCode();
-    assert.equal((await manage('PUT','new',{snapshot,invite},{access:nextKey,target:await publicationId(nextKey)})).status,409);
+    assert.equal((await manage('PUT','new',{snapshot})).status,409);
+    assert.equal((await (await publisher(db)).manage('PUT','new',{snapshot})).status,201);
 
     const publicPage=await read();
     assert.match(publicPage.headers.get('Content-Security-Policy'),/sandbox allow-scripts/);
@@ -106,9 +123,44 @@ test('Cloudflare publication accepts one invite, serves only its public copy and
     assert.equal((await read('/pathos-profile.json')).status,404);
     const offline=await (await manage('GET')).json();
     assert.equal(offline.published,false);
-    assert.equal((await manage('PUT',offline.revision,{snapshot})).status,200,'Republishing reuses the same invitation and address');
+    assert.equal((await manage('PUT',offline.revision,{snapshot})).status,200,'Republishing keeps the same address');
     assert.equal((await read()).status,200);
-  }finally{raw.close();}
+  }finally{db.raw.close();}
+});
+
+test('legacy links and recovery survive the migration while new publishing pauses at capacity',async()=>{
+  const oldKey=newRecoveryCode(),oldId=await publicationId(oldKey),revision=crypto.randomUUID();
+  const db=database({id:oldId,revision});
+  const meter=()=>db.raw.prepare('SELECT used_bytes FROM publication_storage').get().used_bytes;
+  const setBytes=bytes=>db.raw.prepare('UPDATE publication_storage SET used_bytes = ? WHERE id = 1').run(bytes);
+  const bytes=value=>Buffer.byteLength(JSON.stringify(value))+Buffer.byteLength(JSON.stringify(publicProfile(value)));
+  try{
+    assert.equal(meter(),bytes(snapshot),'Migration includes the existing public copy in storage usage');
+    const old=await publisher(db,oldKey);
+    const a=await publisher(db),b=await publisher(db);
+    assert.deepEqual(await (await old.manage('GET')).json(),{published:true,revision});
+    setBytes(300_000_000-bytes(snapshot));
+    const attempts=await Promise.all([a.manage('PUT','new',{snapshot}),b.manage('PUT','new',{snapshot})]);
+    assert.deepEqual(attempts.map(response=>response.status).sort(),[201,503]);
+    assert.equal(meter(),300_000_000,'Concurrent publications share the same atomic byte guard');
+    assert.equal((await old.read()).status,200);
+    const larger={...snapshot,title:snapshot.title+' with a longer title'};
+    const updated=await old.manage('PUT',revision,{snapshot:larger});
+    assert.equal(updated.status,200,'Existing publishers can use the reserved storage');
+    assert.equal(meter(),300_000_000+bytes(larger)-bytes(snapshot));
+    const changed=await updated.json();
+    setBytes(400_000_000);
+    assert.equal((await old.manage('PUT',changed.revision,{snapshot:{...larger,title:larger.title+' again'}})).status,507);
+    db.state.sizeAfter=450_000_000;
+    const shrunk=await old.manage('PUT',changed.revision,{snapshot});
+    assert.equal(shrunk.status,200,'Shrinking a publication still works when storage is high');
+    assert.equal((await old.manage('DELETE',(await shrunk.json()).revision)).status,200);
+    assert.equal((await old.read()).status,404);
+    assert.equal(meter(),400_000_000-bytes(larger));
+    setBytes(0);
+    db.state.sizeAfter=350_000_000;
+    assert.equal((await (await publisher(db)).manage('PUT','new',{snapshot})).status,503,'Physical database size also pauses new publications');
+  }finally{db.raw.close();}
 });
 
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve('http://127.0.0.1:'+server.address().port)));
@@ -117,8 +169,8 @@ const staticTypes={'.html':'text/html','.js':'text/javascript','.mjs':'text/java
   '.woff2':'font/woff2','.txt':'text/plain','.webmanifest':'application/manifest+json'};
 
 test('a publisher stays in Personal for publication, offline restart, updates, recovery and takedown',async()=>{
-  const {raw,DB}=await database();
-  const env={DB};
+  const {raw,DB,CREATE_RATE_LIMIT}=database();
+  const env={DB,CREATE_RATE_LIMIT};
   let host,service,browser;
   const worker=createServer(async(req,res)=>{
     try{
@@ -171,13 +223,13 @@ test('a publisher stays in Personal for publication, offline restart, updates, r
     assert.equal(await page.locator('#publishConnectBtn').isVisible(),false);
     assert.equal(await page.locator('[data-publish-entry]:checked').count(),0);
     await page.locator('[data-publish-entry="public-entry"]').check();
-    await page.getByLabel('Invitation code').fill(invite);
+    assert.equal(await page.getByLabel('Invitation code').count(),0);
     await page.getByRole('button',{name:'Publish',exact:true}).click();
     await page.getByRole('button',{name:'Copy link',exact:true}).waitFor();
     assert.equal(editor.pages().length,1,'Publishing stays in the app');
     const url=await page.locator('#publishDirectLink').getAttribute('href');
     assert.match(url,/\/diary\/[a-f0-9]{32}$/);
-    const stored=raw.prepare('SELECT snapshot FROM publications WHERE slot = 1').get();
+    const stored=raw.prepare('SELECT snapshot FROM open_publications').get();
     const publicCover=JSON.parse(stored.snapshot).experiences[0].cover;
     assert(publicCover.startsWith('data:image/jpeg')&&publicCover.length<before.experiences[0].edition.cover.length);
     const visitor=await browser.newPage();

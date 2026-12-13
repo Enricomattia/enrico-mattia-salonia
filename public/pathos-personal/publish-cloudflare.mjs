@@ -1,7 +1,6 @@
 import {digest} from './publish-core.mjs';
 
 export const validRecoveryCode=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
-export const validInviteCode=value=>typeof value==='string'&&/^[a-f0-9]{32}$/.test(value);
 export const newRecoveryCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
 
 export function cloudflareOrigin(value,appOrigin){
@@ -41,7 +40,7 @@ export function cloudflarePublication(origin,key,fetcher=fetch){
   return {
     website,
     status:()=>request('GET'),
-    publish:(snapshot,revision,invite)=>request('PUT',revision||'new',revision?{snapshot}:{snapshot,invite}),
+    publish:(snapshot,revision)=>request('PUT',revision||'new',{snapshot}),
     unpublish:revision=>request('DELETE',revision)
   };
 }
