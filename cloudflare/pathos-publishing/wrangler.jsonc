@@ -1,0 +1,16 @@
+{
+  "name": "pathos-publishing",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-13",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "node build-reader.mjs" },
+  "vars": { "PATHOS_APP_ORIGIN": "https://enricomattiasalonia.com" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pathos-publishing",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}
