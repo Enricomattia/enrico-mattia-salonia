@@ -56,8 +56,7 @@ function database(legacy){
         bind(...values){
           return {
             first:async()=>stmt.get(...values)??null,
-            all:async()=>({results:stmt.all(...values),meta:{size_after:state.sizeAfter}}),
-            run:async()=>({meta:{changes:stmt.run(...values).changes}})
+            all:async()=>({results:stmt.all(...values),meta:{size_after:state.sizeAfter}})
           };
         }
       };

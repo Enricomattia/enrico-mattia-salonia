@@ -100,9 +100,9 @@ async function createPublication(request,env,id,revision,snapshot,profile,bytes,
   const result=await env.DB.prepare(
     'INSERT INTO open_publications (publication_id, revision, snapshot, profile) '+
     'SELECT ?, ?, ?, ? FROM publication_storage WHERE id = 1 AND used_bytes + ? <= ? '+
-    'AND NOT EXISTS (SELECT 1 FROM publications WHERE publication_id = ?) ON CONFLICT(publication_id) DO NOTHING')
-    .bind(id,revision,snapshot,profile,bytes,newPayloadLimit,id).run();
-  if(result.meta.changes===1)return respond({published:true,revision},201);
+    'AND NOT EXISTS (SELECT 1 FROM publications WHERE publication_id = ?) ON CONFLICT(publication_id) DO NOTHING RETURNING revision')
+    .bind(id,revision,snapshot,profile,bytes,newPayloadLimit,id).first();
+  if(result)return respond({published:true,revision},201);
   const existing=await lookup(env.DB,id);
   return existing.results.length?respond({error:conflict},409):respond({error:newCapacity},503);
 }
@@ -133,9 +133,9 @@ async function manage(request,env,id){
     const table=page?.open_access?'open_publications':'publications';
     if(request.method==='DELETE'){
       const result=await db.prepare('UPDATE '+table+
-        ' SET snapshot = NULL, profile = NULL, revision = ? WHERE publication_id = ? AND revision = ? AND snapshot IS NOT NULL')
-        .bind(revision,id,expected).run();
-      return result.meta.changes===1?respond({published:false,revision}):respond({error:conflict},409);
+        ' SET snapshot = NULL, profile = NULL, revision = ? WHERE publication_id = ? AND revision = ? AND snapshot IS NOT NULL RETURNING revision')
+        .bind(revision,id,expected).first();
+      return result?respond({published:false,revision}):respond({error:conflict},409);
     }
     const body=await parseBody(request);
     if(!shape(body,['snapshot'])||!validSnapshot(body.snapshot))return respond({error:invalid},400);
@@ -151,9 +151,9 @@ async function manage(request,env,id){
     if(growth>0&&current.meta.size_after>=updateDatabaseLimit)return respond({error:updateCapacity},507);
     const result=await db.prepare('UPDATE '+table+
       ' SET revision = ?, snapshot = ?, profile = ? WHERE publication_id = ? AND revision = ?'+
-      ' AND (? <= 0 OR (SELECT used_bytes FROM publication_storage WHERE id = 1) + ? <= ?)')
-      .bind(revision,snapshot,profile,id,expected,growth,growth,updatePayloadLimit).run();
-    if(result.meta.changes===1)return respond({published:true,revision});
+      ' AND (? <= 0 OR (SELECT used_bytes FROM publication_storage WHERE id = 1) + ? <= ?) RETURNING revision')
+      .bind(revision,snapshot,profile,id,expected,growth,growth,updatePayloadLimit).first();
+    if(result)return respond({published:true,revision});
     const latest=await lookup(db,id);
     return latest.results[0]?.revision===expected?respond({error:updateCapacity},507):respond({error:conflict},409);
   }catch(error){
