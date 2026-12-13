@@ -2,7 +2,7 @@ import{projectArchive,buildPublication}from'./publish-core.mjs';
 import{profilePhoto}from'./public-profile.mjs';
 import{netlifyClient,publishTimeoutMessage,checkPublicWebsite}from'./publish-netlify.mjs';
 import{hostedPublication,readPublishingKey}from'./publish-hosted.mjs';
-import{cloudflareOrigin,cloudflarePublication,newRecoveryCode,validRecoveryCode,validInviteCode}from'./publish-cloudflare.mjs';
+import{cloudflareOrigin,cloudflarePublication,newRecoveryCode,validRecoveryCode}from'./publish-cloudflare.mjs';
 // Publishing preferences are deliberately outside the diary and its backups.
 const KEY='pathos-personal.publication-v1',$=id=>document.getElementById(id);
 const directOrigin=cloudflareOrigin(window.PATHOS_PUBLISH_CONFIG?.cloudflareOrigin,location.origin);
@@ -264,14 +264,13 @@ function directStatus(message,state=''){
 function renderDirect(){
   if(!directOrigin)return;
   const hasSite=Boolean(directInfo?.revision),published=Boolean(directInfo?.published);
-  $('publishInviteField').hidden=hasSite;
   $('publishDirectCheck').hidden=!directKey;
   $('publishDirectResult').hidden=!published;
   $('publishDirectImport').hidden=hasSite;
   $('publishDirectExport').hidden=!hasSite;
   $('publishDirectBtn').textContent=directAction==='publish'?'Publishing…':published?'Update':'Publish';
   $('publishDirectCount').textContent=includedCount===1?'1 entry selected':includedCount+' entries selected';
-  for(const id of ['publishInvite','publishDirectCheck','publishDirectOffline','publishDirectRestoreCode','publishDirectRestore','publishDirectShowCode'])
+  for(const id of ['publishDirectCheck','publishDirectOffline','publishDirectRestoreCode','publishDirectRestore','publishDirectShowCode'])
     $(id).disabled=busy||Boolean(pendingAuth);
   $('publishDirectBtn').disabled=busy||readingPhoto||Boolean(pendingAuth)||!includedCount||!window.pathosPersonalReady;
   if(published&&directUrl)$('publishDirectLink').href=$('publishDirectLink').textContent=directUrl;
@@ -317,20 +316,14 @@ async function manageDirect(action){
       return;
     }
     if(previousKey!==directKey){directKey=previousKey;directInfo=null;directUrl='';}
-    const invite=$('publishInvite').value.trim().toLowerCase();
-    if(!directKey&&action==='publish'){
-      if(!validInviteCode(invite))throw new Error('Enter your invitation code.');
-      directKey=await devicePublishKey(newRecoveryCode());
-    }
+    if(!directKey&&action==='publish')directKey=await devicePublishKey(newRecoveryCode());
     if(!directKey){directStatus('');return;}
     const site=cloudflarePublication(directOrigin,directKey);
     if(action==='check'||!directInfo)directInfo=await site.status();
     directUrl=await site.website;
     if(action==='publish'){
-      if(!directInfo.revision&&!validInviteCode(invite))throw new Error('Enter your invitation code.');
       directStatus('Publishing your selected entries…','working');
-      directInfo=await site.publish(await prepareSnapshot(snapshot()),directInfo.revision,invite);
-      $('publishInvite').value='';
+      directInfo=await site.publish(await prepareSnapshot(snapshot()),directInfo.revision);
       directStatus('Your public link is ready to copy.','success');
     }else if(action==='remove'){
       directInfo=await site.unpublish(directInfo.revision);

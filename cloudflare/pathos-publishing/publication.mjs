@@ -2,9 +2,10 @@ import {digest,jsonForHtml,publicImage} from '../../public/pathos-personal/publi
 import {profilePhoto,publicProfile} from '../../public/pathos-personal/public-profile.mjs';
 
 const byteLimit=1_000_000;
+const newPayloadLimit=300_000_000, updatePayloadLimit=400_000_000;
+const newDatabaseLimit=350_000_000, updateDatabaseLimit=450_000_000;
 const encoder=new TextEncoder();
 const keyPattern=/^[a-f0-9]{64}$/;
-const invitePattern=/^[a-f0-9]{32}$/;
 const uuidPattern=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const privateHeaders={'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow, noarchive',
   'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
@@ -13,6 +14,8 @@ const json=(value,status=200,extra={})=>Response.json(value,{status,headers:head
 const plain=(text,status)=>new Response(text,{status,headers:headers()});
 const conflict='Your public copy changed. Check its status before trying again.';
 const tooLarge='The public copy is too large. Share fewer entries or turn off covers.';
+const newCapacity='New publications are paused because publishing storage is nearly full. Try again later.';
+const updateCapacity='This update would exceed the publishing storage limit. Share fewer entries or turn off covers.';
 const invalid='The selected entries could not be published. Reload Πathos and try again.';
 
 class InputError extends Error{
@@ -20,7 +23,6 @@ class InputError extends Error{
 }
 
 export const publicationId=async key=>(await digest('pathos-cloudflare-publication:'+key)).slice(0,32);
-export const inviteHash=code=>digest('pathos-cloudflare-invite:'+code);
 const shape=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)
   &&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 const field=(value,size)=>typeof value==='string'&&value.length<=size;
@@ -77,6 +79,34 @@ async function parseBody(request){
   }finally{await reader.cancel().catch(()=>{});}
 }
 
+const byteLength=value=>encoder.encode(value).byteLength;
+const storedBytes='COALESCE(LENGTH(CAST(snapshot AS BLOB)), 0) + COALESCE(LENGTH(CAST(profile AS BLOB)), 0)';
+
+function lookup(db,id){
+  return db.prepare('SELECT revision, snapshot IS NOT NULL AS published, open_access, '+storedBytes+
+    ' AS bytes FROM publication_records WHERE publication_id = ?').bind(id).all();
+}
+
+async function createPublication(request,env,id,revision,snapshot,profile,bytes,respond){
+  const key=request.headers.get('CF-Connecting-IP')||'local';
+  const limit=await env.CREATE_RATE_LIMIT.limit({key});
+  if(!limit.success)return respond({error:'Too many publishing attempts. Wait a minute and try again.'},429);
+  const usage=await env.DB.prepare('SELECT used_bytes FROM publication_storage WHERE id = 1').all();
+  if(usage.meta.size_after>=newDatabaseLimit||usage.results[0].used_bytes+bytes>newPayloadLimit)
+    return respond({error:newCapacity},503);
+
+  // The byte guard and insert share one SQL statement, and the trigger includes
+  // its bytes in the same transaction. Concurrent creates cannot exceed the limit.
+  const result=await env.DB.prepare(
+    'INSERT INTO open_publications (publication_id, revision, snapshot, profile) '+
+    'SELECT ?, ?, ?, ? FROM publication_storage WHERE id = 1 AND used_bytes + ? <= ? '+
+    'AND NOT EXISTS (SELECT 1 FROM publications WHERE publication_id = ?) ON CONFLICT(publication_id) DO NOTHING')
+    .bind(id,revision,snapshot,profile,bytes,newPayloadLimit,id).run();
+  if(result.meta.changes===1)return respond({published:true,revision},201);
+  const existing=await lookup(env.DB,id);
+  return existing.results.length?respond({error:conflict},409):respond({error:newCapacity},503);
+}
+
 async function manage(request,env,id){
   const origin=request.headers.get('Origin');
   if(!origin||origin!==env.PATHOS_APP_ORIGIN)return json({error:'Open Πathos Personal to manage your public copy.'},403);
@@ -85,43 +115,47 @@ async function manage(request,env,id){
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:headers({
     ...cors,'Access-Control-Allow-Methods':'GET, PUT, DELETE','Access-Control-Allow-Headers':'Authorization, Content-Type, X-Pathos-Revision'
   })});
-  const key=request.headers.get('Authorization')?.slice(7);
-  if(!request.headers.get('Authorization')?.startsWith('Bearer ')||!keyPattern.test(key)||await publicationId(key)!==id)
+  const auth=request.headers.get('Authorization')||'';
+  const key=auth.slice(7);
+  if(!auth.startsWith('Bearer ')||!keyPattern.test(key)||await publicationId(key)!==id)
     return respond({error:'The private recovery code is invalid.'},403);
 
   const db=env.DB;
   try{
-    if(request.method==='GET'){
-      const row=await db.prepare('SELECT revision, snapshot IS NOT NULL AS published FROM publications WHERE publication_id = ?')
-        .bind(id).first();
-      return respond({published:Boolean(row?.published),revision:row?.revision??null});
-    }
+    if(!['GET','DELETE','PUT'].includes(request.method))return respond({error:'Method not allowed.'},405);
     const expected=request.headers.get('X-Pathos-Revision');
+    const create=request.method==='PUT'&&expected==='new';
+    const current=create?null:await lookup(db,id);
+    const page=current?.results[0];
+    if(request.method==='GET')return respond({published:Boolean(page?.published),revision:page?.revision??null});
+    if(!create&&(!uuidPattern.test(expected)||page?.revision!==expected))return respond({error:conflict},409);
     const revision=crypto.randomUUID();
+    const table=page?.open_access?'open_publications':'publications';
     if(request.method==='DELETE'){
-      if(!uuidPattern.test(expected))return respond({error:conflict},409);
-      const result=await db.prepare('UPDATE publications SET snapshot = NULL, profile = NULL, revision = ? WHERE publication_id = ? AND revision = ? AND snapshot IS NOT NULL')
+      const result=await db.prepare('UPDATE '+table+
+        ' SET snapshot = NULL, profile = NULL, revision = ? WHERE publication_id = ? AND revision = ? AND snapshot IS NOT NULL')
         .bind(revision,id,expected).run();
       return result.meta.changes===1?respond({published:false,revision}):respond({error:conflict},409);
     }
-    if(request.method!=='PUT')return respond({error:'Method not allowed.'},405);
-    const create=expected==='new';
-    if(!create&&!uuidPattern.test(expected))return respond({error:conflict},409);
     const body=await parseBody(request);
-    if(!shape(body,create?['snapshot','invite']:['snapshot'])||!validSnapshot(body.snapshot))return respond({error:invalid},400);
+    if(!shape(body,['snapshot'])||!validSnapshot(body.snapshot))return respond({error:invalid},400);
     if(!body.snapshot.experiences.length)return respond({error:'Choose at least one entry to publish.'},400);
     const snapshot=jsonForHtml(body.snapshot);
-    if(encoder.encode(snapshot).byteLength>byteLimit)return respond({error:tooLarge},413);
+    const snapshotBytes=byteLength(snapshot);
+    if(snapshotBytes>byteLimit)return respond({error:tooLarge},413);
     const profile=JSON.stringify(publicProfile(body.snapshot));
-    if(create){
-      if(typeof body.invite!=='string'||!invitePattern.test(body.invite))return respond({error:'Enter your invitation code.'},400);
-      const result=await db.prepare('UPDATE OR IGNORE publications SET publication_id = ?, revision = ?, snapshot = ?, profile = ? WHERE invite_hash = ? AND publication_id IS NULL')
-        .bind(id,revision,snapshot,profile,await inviteHash(body.invite)).run();
-      return result.meta.changes===1?respond({published:true,revision},201):respond({error:'That invitation is invalid or has already been used.'},409);
-    }
-    const result=await db.prepare('UPDATE publications SET revision = ?, snapshot = ?, profile = ? WHERE publication_id = ? AND revision = ?')
-      .bind(revision,snapshot,profile,id,expected).run();
-    return result.meta.changes===1?respond({published:true,revision}):respond({error:conflict},409);
+    const bytes=snapshotBytes+byteLength(profile);
+    if(create)return await createPublication(request,env,id,revision,snapshot,profile,bytes,respond);
+
+    const growth=bytes-page.bytes;
+    if(growth>0&&current.meta.size_after>=updateDatabaseLimit)return respond({error:updateCapacity},507);
+    const result=await db.prepare('UPDATE '+table+
+      ' SET revision = ?, snapshot = ?, profile = ? WHERE publication_id = ? AND revision = ?'+
+      ' AND (? <= 0 OR (SELECT used_bytes FROM publication_storage WHERE id = 1) + ? <= ?)')
+      .bind(revision,snapshot,profile,id,expected,growth,growth,updatePayloadLimit).run();
+    if(result.meta.changes===1)return respond({published:true,revision});
+    const latest=await lookup(db,id);
+    return latest.results[0]?.revision===expected?respond({error:updateCapacity},507):respond({error:conflict},409);
   }catch(error){
     if(error instanceof InputError)return respond({error:error.message},error.status);
     return respond({error:'Publishing is temporarily unavailable. Check your public link before retrying.'},503);
@@ -133,7 +167,7 @@ async function read(request,env,reader,id,isProfile){
   const head=request.method==='HEAD';
   const column=head?'1 AS content':isProfile?'profile AS content':'snapshot AS content';
   try{
-    const row=await env.DB.prepare('SELECT '+column+' FROM publications WHERE publication_id = ? AND snapshot IS NOT NULL')
+    const row=await env.DB.prepare('SELECT '+column+' FROM publication_records WHERE publication_id = ? AND snapshot IS NOT NULL')
       .bind(id).first();
     if(!row)return plain('This Πathos page is unavailable.',404);
     const extra=isProfile?{'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':'*'}:
