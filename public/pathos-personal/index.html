@@ -218,7 +218,7 @@ main {padding-top:40px;padding-bottom:80px}
 .review-body-full {font:15px/1.75 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:#3e4846}
 .review-list-cover {border-radius:2px}
 .review-presentation-quote,.presentation-quote {border-color:#8ac7c9;background:#f1f6f4;border-radius:0}
-.passage-card {background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:18px 4px 23px}
+.passage-card {--cover-accent:var(--passage-tint);background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:18px 4px 23px}
 .passage-card blockquote,.presentation-quote p,.saved-passage {font-family:inherit;color:#454f4d}
 .passage-card blockquote {font-size:17px;line-height:1.7;font-style:italic;font-weight:400}
 .timeline {border-left-color:#9ecfd0}
@@ -515,18 +515,18 @@ body:not(.pathos-owner) [data-view="metadata"], body:not(.pathos-owner) [data-vi
 
 
 /* Artwork colors are decorative; text, ratings, status and focus colors stay fixed. */
-.serpent-card.has-cover-accent,.card.has-cover-accent,.experience.has-cover-accent,.passage-card.has-cover-accent {
+.serpent-card.has-cover-accent,.card.has-cover-accent,.experience.has-cover-accent,.passages-browser .passage-card {
  background:linear-gradient(115deg,rgba(var(--cover-accent),.075),rgba(var(--cover-accent),.018) 70%),var(--paper);
  border-color:rgba(var(--cover-accent),.25);box-shadow:inset 3px 0 0 rgba(var(--cover-accent),.75);
 }
-.serpent-card.has-cover-accent:hover,.card.has-cover-accent:hover,.experience.has-cover-accent:hover,.passage-card.has-cover-accent:hover {
+.serpent-card.has-cover-accent:hover,.card.has-cover-accent:hover,.experience.has-cover-accent:hover,.passages-browser .passage-card:hover {
  background:linear-gradient(115deg,rgba(var(--cover-accent),.12),rgba(var(--cover-accent),.03) 70%),var(--paper);
 }
 .work-card.has-cover-accent {border-bottom-color:transparent;box-shadow:inset 0 -3px 0 rgba(var(--cover-accent),.75)}
 .work-card.has-cover-accent .work-info {background:linear-gradient(0deg,rgba(var(--cover-accent),.07),transparent)}
 .work-detail-top.has-cover-accent {box-shadow:inset 0 -3px 0 rgba(var(--cover-accent),.7);padding-bottom:14px}
 @media(forced-colors:active) {
- .has-cover-accent,.has-cover-accent:hover,.work-card.has-cover-accent .work-info {background:Canvas;box-shadow:none;border-color:CanvasText}
+ .passages-browser .passage-card,.passages-browser .passage-card:hover,.has-cover-accent,.has-cover-accent:hover,.work-card.has-cover-accent .work-info {background:Canvas;box-shadow:none;border-color:CanvasText}
 }
 .edition-search-row+.edition-search-row{margin-top:10px}.edition-search-row>.field{flex:1}.edition-result>span:last-child{min-width:0}.edition-result strong,.edition-result .meta{display:block;overflow-wrap:anywhere}
 
@@ -1569,6 +1569,7 @@ function coverAccentAttr(w,e=null){const url=workArtwork(w,e);return url?' data-
 // title. It is presentation only: nothing is saved and no edition is implied.
 const COVER_TINTS=['#6f8a78','#8c6e5c','#5d7889','#8a6274','#6e6a8c','#857b55','#5b8580'];
 function coverTint(w){let hash=0;for(const ch of `${w?.title||''}|${w?.creator||''}`)hash=(Math.imul(hash,31)+ch.codePointAt(0))>>>0;return COVER_TINTS[hash%COVER_TINTS.length]}
+function coverTintRGB(w){return coverTint(w).match(/\w\w/g).map(x=>parseInt(x,16)).join(',')}
 function generatedCover(w){return `<span class="generated-cover" style="--gc:${coverTint(w)}" aria-hidden="true"><span class="gc-band"></span><span class="gc-text"><span class="gc-title">${esc(w?.title||'')}</span>${w?.creator?`<span class="gc-creator">${esc(w.creator)}</span>`:''}</span><span class="gc-mark">Π</span></span>`}
 function coverHTML(w,cls='cover',e=null){const cover=workArtwork(w,e);return `<div class="${cls}">${generatedCover(w)}${cover?`<img src="${esc(cover)}" alt="" loading="lazy" onerror="this.remove()">`:''}</div>`}
 function ratingPips(rating){
@@ -1764,7 +1765,7 @@ function renderPassages(){
   rows=rows.filter(x=>{const d=reviewDate(x.e),y=/^\d{4}/.test(d)?d.slice(0,4):'';if(type&&x.w.type!==type)return false;if(year&&y!==year)return false;if(featured==='featured'&&!x.quote.featured)return false;if(q&&![x.quote.text,x.quote.note,x.w.title,x.w.creator,x.w.type].some(v=>norm(v).includes(q)))return false;return true});
   const d=x=>reviewDate(x.e)||'';if(sort==='oldest')rows.sort((a,b)=>(d(a)||'9999').localeCompare(d(b)||'9999'));else if(sort==='title')rows.sort((a,b)=>a.w.title.localeCompare(b.w.title));else rows.sort((a,b)=>d(b).localeCompare(d(a))||String(b.e.createdAt||'').localeCompare(String(a.e.createdAt||'')));
   $('passagesCount').textContent=`Showing ${rows.length} of ${total} saved passage${total===1?'':'s'}`;
-  $('passagesList').innerHTML=rows.length?rows.map(x=>`<article class="passage-card"${coverAccentAttr(x.w,x.e)} data-exp="${x.e.id}"><div class="eyebrow">${esc(x.w.type.toUpperCase())}${x.quote.featured?' · PRESENTATION':''}</div><h3 class="passage-title">${esc(x.w.title)}</h3><div class="meta">${esc(x.w.creator||'')}${reviewDate(x.e)?` · ${esc(dateLabel(reviewDate(x.e)))}`:''}</div><blockquote>${esc(x.quote.text).replace(/\n/g,'<br>')}</blockquote>${x.quote.note?`<div class="meta">${esc(x.quote.note)}</div>`:''}</article>`).join(''):'<div class="empty" style="grid-column:1/-1">No passages match these filters.</div>';bindExperienceClicks($('passagesList'));
+  $('passagesList').innerHTML=rows.length?rows.map(x=>`<article class="passage-card" style="--passage-tint:${coverTintRGB(x.w)}"${coverAccentAttr(x.w,x.e)} data-exp="${x.e.id}"><div class="eyebrow">${esc(x.w.type.toUpperCase())}${x.quote.featured?' · PRESENTATION':''}</div><h3 class="passage-title">${esc(x.w.title)}</h3><div class="meta">${esc(x.w.creator||'')}${reviewDate(x.e)?` · ${esc(dateLabel(reviewDate(x.e)))}`:''}</div><blockquote>${esc(x.quote.text).replace(/\n/g,'<br>')}</blockquote>${x.quote.note?`<div class="meta">${esc(x.quote.note)}</div>`:''}</article>`).join(''):'<div class="empty" style="grid-column:1/-1">No passages match these filters.</div>';bindExperienceClicks($('passagesList'));
 }
 // Insights show either the current year or the whole archive. Without an
 // explicit choice, the current year is used once it has a dated experience.
@@ -1926,7 +1927,7 @@ function diaryMonth(date){const m=String(date).match(/^(\d{4})(?:-(\d{2}))?/);if
 function diaryDay(date){const m=String(date).match(/^\d{4}-\d{2}-(\d{2})/);return m?{num:String(Number(m[1])),weekday:new Date(`${m[0]}T12:00:00`).toLocaleDateString(undefined,{weekday:'short'})}:null}
 function diaryRow(e){
   const w=workFor(e.workId),date=experienceDate(e),day=diaryDay(date),review=PathosReview.text(e.review);
-  const tint=coverTint(w).match(/\w\w/g).map(x=>parseInt(x,16)).join(',');
+  const tint=coverTintRGB(w);
   const status=e.status==='in-progress'?'Started':e.status==='dnf'?'Did not finish':'';
   const meta=[status?`<span class="diary-status">${status}</span>`:'',...[w.creator,w.type,cardVenue(w,e)].filter(Boolean).map(esc)].filter(Boolean).join(' · ');
   return `<li class="diary-row${review?'':' is-compact'}" style="--diary-tint:${tint}"><time class="diary-date" datetime="${esc(date)}">${day?`<span class="diary-day-num">${esc(day.num)}</span><span class="diary-day-wd">${esc(day.weekday)}</span>`:esc(dateLabel(date))}</time><button type="button" class="diary-entry timeline-item"${coverAccentAttr(w,e)} data-exp="${esc(e.id)}" aria-label="Open ${esc(w.title)}, ${esc(dateLabel(date))}">${coverHTML(w,'diary-cover timeline-cover',e)}<span class="diary-body"><span class="diary-head"><span class="diary-title">${esc(w.title)}</span>${ratingPips(e.rating)}</span>${meta?`<span class="diary-meta">${meta}</span>`:''}</span>${review?`<span class="diary-excerpt">${esc(review)}</span>`:''}</button></li>`;

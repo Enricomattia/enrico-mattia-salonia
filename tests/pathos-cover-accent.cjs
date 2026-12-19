@@ -3,7 +3,47 @@ const fs=require('node:fs');
 const path=require('node:path');
 const poster=color=>'data:image/svg+xml;base64,'+Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180"><rect width="120" height="180" fill="${color}"/><rect x="8" y="12" width="104" height="32" fill="white"/></svg>`).toString('base64');
 
+async function checkPassageAccents(page){
+  const before=await page.evaluate(()=>db);
+  const fixture={schemaVersion:6,works:[
+    {id:'book',type:'Book',title:'Il Barone Rampante',creator:'Italo Calvino'},
+    {id:'film',type:'Film',title:'Monochrome',cover:poster('#777')},
+    {id:'remote',type:'Book',title:'Unavailable artwork',cover:'https://accent.example/missing.png'}
+  ],experiences:['book','film','remote','book'].map((workId,i)=>({
+    id:'passage-'+i,workId,endDate:'2026-10-1'+i,quotes:[{id:'quote-'+i,text:'Sample passage '+i,featured:i===0}],
+    ...(i===3?{edition:{cover:poster('#b63737')}}:{})
+  }))};
+  await page.context().route('https://accent.example/missing.png',route=>route.abort());
+  try{
+    await page.evaluate(value=>{db=value;renderAll();showView('passages');},fixture);
+    const cards=page.locator('#passagesList .passage-card');
+    const styles=()=>cards.evaluateAll(nodes=>Object.fromEntries(nodes.map(node=>{
+      const css=getComputedStyle(node);
+      return [node.dataset.exp,{edge:css.boxShadow,tint:css.backgroundImage,accent:css.getPropertyValue('--cover-accent').trim()}];
+    })));
+    const first=await styles();
+    assert.equal(Object.keys(first).length,4);
+    for(const card of Object.values(first)){
+      assert.match(card.edge,/inset/,'Every passage gets a visible edge even without a readable cover');
+      assert.match(card.tint,/linear-gradient/);
+    }
+    await page.locator('#passagesList [data-exp="passage-3"].has-cover-accent').waitFor({timeout:5000});
+    const painted=await styles();
+    assert.notEqual(painted['passage-3'].accent,painted['passage-0'].accent,'A readable edition overrides the work fallback');
+    await page.evaluate(()=>renderPassages());
+    assert.deepEqual((await styles())['passage-0'],first['passage-0'],'The fallback survives rerendering');
+    await page.emulateMedia({forcedColors:'active'});
+    for(const card of Object.values(await styles()))assert.equal(card.edge,'none');
+    assert.deepEqual(await page.evaluate(()=>db),fixture);
+  }finally{
+    await page.emulateMedia({forcedColors:'none'});
+    await page.context().unroute('https://accent.example/missing.png');
+    await page.evaluate(value=>{db=value;renderAll();showView('home');},before);
+  }
+}
+
 async function checkCoverAccents(page){
+  await checkPassageAccents(page);
   const {prominentColor}=await import('../public/pathos/cover-accent.mjs');
   assert.deepEqual(fs.readFileSync(path.join(__dirname,'../public/pathos/cover-accent.mjs')),fs.readFileSync(path.join(__dirname,'../public/pathos-personal/cover-accent.mjs')),'The standalone presentation copies stay identical');
   const pixels=new Uint8ClampedArray(100*4);
@@ -95,4 +135,4 @@ async function checkCoverAccents(page){
   await page.context().unroute('https://retry-accent.example/**');
   await page.evaluate(value=>{db=value;renderAll();showView('home');},before);
 }
-module.exports={checkCoverAccents};
+module.exports={checkCoverAccents,checkPassageAccents};

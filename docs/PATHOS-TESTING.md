@@ -1,5 +1,7 @@
 # Πathos reliability checks
 
+For the passage colours in shell v50, set `PATHOS_UPDATE_BASELINE_REF=9869636` and run `npm run test:pathos`. Both interfaces exercise missing, monochrome and unavailable covers, a readable edition of the same book, rerendering, forced colours and unchanged diary data. The Personal update test starts from v49.
+
 For Personal shell v49, run `npm run test:pathos-catalogues` for the empty Home screen, first entry cancellation, keyboard file pickers, mobile layouts, the cached manifest and an offline JSON restore with simulated standalone styling. Set `PATHOS_CATALOGUE_PREVIEW` to the Netlify deploy preview origin to repeat against the deployed assets. These tests use an isolated browser context with synthetic records.
 
 Set `PATHOS_UPDATE_BASELINE_REF=eeb1742` and run `npm run test:pathos` to exercise the v48 → v49 staged update with versioned catalogue scripts and styles, plus the first manual save, exported JSON contents, confirmation counts, cancellation and undo. Before switching domains, export the real diary and keep a separate copy. Preview and production have separate browser storage.
