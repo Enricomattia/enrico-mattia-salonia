@@ -46,7 +46,8 @@ async function restore(page,value){
     });
     const page=await context.newPage(),errors=[];
     page.on('pageerror',error=>errors.push(error.message));
-    page.on('dialog',dialog=>dialog.accept());
+    // Shared editor tests explicitly decline confirmations when exercising cancellation.
+    page.on('dialog',dialog=>dialog.type()==='confirm'&&page.confirmRestore===false?dialog.dismiss():dialog.accept());
     await page.goto(target.origin+(variant==='personal'?'/pathos-personal/index.html':'/pathos/app.html'));
     await page.waitForFunction(()=>window.pathosCanEdit);
     await checkNavigation(page,process.env.PATHOS_UI_SCREENSHOTS);
