@@ -27,6 +27,7 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 const pixel='data:image/png;base64,'+fs.readFileSync(path.join(publicRoot,'pathos-personal/icon-192.png')).toString('base64');
 const fixture={schemaVersion:6,works:[{id:'book-1',title:'Synthetic book',type:'Book',creator:'Test author',cover:pixel,aliases:[],liked:true,owned:true,genres:['Classics'],external:{isbn:'9780140328721'},sourceMetadata:{}}],experiences:[{id:'reading-1',workId:'book-1',startDate:'2026-10-01',endDate:'2026-10-01',status:'completed',rating:4.5,review:'A review\nwith paragraphs.',moods:['reflective'],pace:'slow',quotes:[{id:'quote-1',text:'A saved passage',note:'p. 12',featured:true}],tags:['test'],isPublic:true,edition:{isbn:'9780140328721',ean:'9780140328721',identifierType:'catalogue',identifierValue:'custom-1',sourceId:'storygraph-test-uid',publisher:'Manual publisher',publishYear:'2020',language:'Italian',format:'Paperback',pages:'123',printing:'2ª',contributors:'Test translator',cover:pixel,source:'manual'}}]};
 const versionedAssets=new Set([
+  'catalogue-setup.js','catalogue-setup.css',
   'index.html','sw.js','manifest.webmanifest','cover-accent.mjs','book-catalogue.mjs','review-format.js','review-format.css','markdown-it.min.js','review-editor.js',
   'publish.js','publish.css','publish-core.mjs','publish-netlify.mjs','publish-hosted.mjs','publish-cloudflare.mjs','publish-config.js',
   'friends.js','friends.css','public-profile.mjs','published-reader.txt','published-reader.css','published-reader.js'
@@ -149,16 +150,26 @@ async function checkArchiveViews(page){
   await run('direct visual review editing, history, safe paste, exact backups and offline editing',()=>checkReviewFormatting(page,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS}));
   await run('create, edit, delete and reload through the personal form',async()=>{
     assert.equal((await archive(page)).works.length,0);
-    await page.locator('#addBtn').click();
+    await page.locator('#startEntry').click();
     await page.locator('[name="type"]').selectOption('Film');
     await page.locator('[name="title"]').fill('Synthetic film');
     await page.locator('[name="endDate"]').fill('2026-10-14');
     await page.locator('[name="viewingLanguage"]').fill('Italian');
     await page.locator('#entryForm button[type="submit"]').click();await saved(page);
     let data=await archive(page);assert.equal(data.experiences.length,1);
+    assert.equal(await page.locator('#diaryStart').isVisible(),false);
+    assert(await page.locator('#backupHint').isVisible());
+    const download=page.waitForEvent('download');
+    await page.locator('#hintBackup').click();
+    const file=await download;
+    assert.deepEqual(JSON.parse(await fsp.readFile(await file.path(),'utf8')).experiences,data.experiences);
+    assert(await page.locator('#backupFeedback').isVisible());
+    assert(await page.locator('#backupHint').isHidden());
     const id=data.experiences[0].id;
     assert.equal(data.experiences[0].viewingLanguage,'Italian');
     await page.reload();await page.waitForFunction(()=>window.pathosPersonalReady);
+    assert(await page.locator('#diaryStart').isHidden());
+    assert(await page.locator('#backupHint').isHidden());
     await page.evaluate(id=>openExperience(id),id);
     assert.equal(await page.locator('#entryDialog').evaluate(el=>el.open),true);
     await page.getByRole('textbox',{name:'Review',exact:true}).fill('Edited review');
@@ -178,6 +189,7 @@ async function checkArchiveViews(page){
     const exported=await backup(page);assert.deepEqual(exported.experiences,fixture.experiences);
     const replacement={schemaVersion:6,works:[],experiences:[]};
     page.confirmRestore=false;await restore(page,replacement);page.confirmRestore=true;
+    assert.match(page.dialogs.at(-1),/Current diary — 1 work and 1 entry[\s\S]*Backup — 0 works and 0 entries/);
     assert.equal((await disk(page)).works.length,1);
     await restore(page,replacement);assert.equal((await disk(page)).works.length,0);
     await page.reload();await page.waitForFunction(()=>window.pathosPersonalReady);

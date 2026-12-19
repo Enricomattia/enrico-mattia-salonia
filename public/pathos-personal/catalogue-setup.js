@@ -2,24 +2,16 @@
 (()=>{
   'use strict';
   const guide=document.getElementById('catalogueGuide');
-  const intro=document.getElementById('catalogueIntro');
-  const introKey='pathos-personal.catalogue-intro-v1';
   const sources={
     openlibrary:{name:'Open Library'},
     googlebooks:{name:'Google Books',input:'googleBooksKeyInput',key:GOOGLE_BOOKS_KEY,status:'googleBooksKeyStatus',overview:'googleBooksOverviewStatus'},
     tmdb:{name:'TMDB',input:'tmdbTokenInput',key:TMDB_TOKEN_KEY,status:'tmdbTokenStatus',overview:'tmdbOverviewStatus'}
   };
   const tests=new Map();
-  let introDismissed=false;
-  try{introDismissed=localStorage.getItem(introKey)==='dismissed';}catch{/* Help remains usable without preferences. */}
   const node=id=>document.getElementById(id);
   const stored=source=>{try{return localStorage.getItem(source.key)||'';}catch{return '';}};
   function feedback(id,message,state=''){
     const element=node(id);element.textContent=message;element.dataset.state=state;
-  }
-  function dismissIntro(){
-    introDismissed=true;intro.hidden=true;
-    try{localStorage.setItem(introKey,'dismissed');}catch{/* Dismiss for this window. */}
   }
   function refreshHint(){
     const type=node('entryForm').elements.type.value;
@@ -29,7 +21,6 @@
     button.dataset.source=type==='Book'?'googlebooks':'tmdb';
   }
   function refresh(){
-    intro.hidden=!window.pathosPersonalReady||introDismissed;
     for(const source of [sources.googlebooks,sources.tmdb]){
       const saved=Boolean(stored(source));
       node(source.overview).textContent=saved?'Credential saved':'Optional · set up';
@@ -46,7 +37,6 @@
   function open(provider='openlibrary'){
     if(archiveBusy)return;
     if(!Object.hasOwn(sources,provider))provider='openlibrary';
-    dismissIntro();
     if(node('entryDialog').open){cancelCatalogue();renderCatalogResults([]);}
     for(const [name,source] of Object.entries(sources)){
       cancelTest(name);
@@ -121,8 +111,6 @@
     }
   }
   document.querySelectorAll('[data-catalogue-guide]').forEach(button=>button.addEventListener('click',()=>open(button.dataset.catalogueGuide)));
-  node('introCatalogueSetup').addEventListener('click',()=>open());
-  node('catalogueIntroLater').addEventListener('click',dismissIntro);
   node('entryCatalogueSetup').addEventListener('click',event=>open(event.currentTarget.dataset.source));
   node('catalogueImportLink').addEventListener('click',()=>showView('import'));
   for(const id of ['closeCatalogueGuide','catalogueGuideDone'])node(id).addEventListener('click',()=>guide.close());
@@ -133,7 +121,7 @@
   }
   node('saveGoogleBooksBtn').addEventListener('click',()=>save('googlebooks'));
   node('saveTmdbBtn').addEventListener('click',()=>save('tmdb'));
-  window.addEventListener('storage',event=>{if([introKey,GOOGLE_BOOKS_KEY,TMDB_TOKEN_KEY].includes(event.key)){if(event.key===introKey)introDismissed=event.newValue==='dismissed';refresh();setCatalogHint();}});
+  window.addEventListener('storage',event=>{if([GOOGLE_BOOKS_KEY,TMDB_TOKEN_KEY].includes(event.key)){refresh();setCatalogHint();}});
   window.PathosCatalogues={open,refresh,refreshHint};
   refresh();
 })();
