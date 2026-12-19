@@ -6,6 +6,7 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 const {checkEntryDetails}=require('./pathos-entry-details.cjs');
 const {checkCoverAccents}=require('./pathos-cover-accent.cjs');
+const {checkEpigraphs}=require('./pathos-epigraphs.cjs');
 const {checkNavigation}=require('./pathos-navigation.cjs');
 const {checkTimeline}=require('./pathos-timeline.cjs');
 const {checkPreferences}=require('./pathos-preferences.cjs');
@@ -52,11 +53,14 @@ async function restore(page,value){
     if(variant==='personal'){
       await page.evaluate(()=>navigator.serviceWorker.ready);
       await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-      assert((await page.evaluate(()=>caches.keys())).includes('pathos-personal-shell-v25'));
+      const worker=await fs.readFile(path.join(__dirname,'../public/pathos-personal/sw.js'),'utf8');
+      const expected=worker.match(/pathos-personal-shell-v\d+/)[0];
+      assert((await page.evaluate(()=>caches.keys())).includes(expected),'Expected deployed '+expected);
     }
     assert.equal(await page.locator('#reviews,[data-view="reviews"]').count(),0);
     await page.evaluate(()=>showView('timeline'));
     assert(await page.locator('#home').isVisible());
+    await checkEpigraphs(page,{backup,restore});
     await checkCoverAccents(page);
     await checkTimeline(page,process.env.PATHOS_UI_SCREENSHOTS);
     await checkPreferences(page,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS});
