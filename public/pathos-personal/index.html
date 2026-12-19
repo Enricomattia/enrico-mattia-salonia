@@ -786,6 +786,33 @@ body:not(.pathos-owner) .experience-edit{display:none}
 }
 @media(max-width:600px) and (forced-colors:active){nav.tabs{border-top:1px solid CanvasText}}
 .edition-cover-preview{width:100px;max-width:100%;height:140px;overflow:hidden;background:var(--soft)}.edition-cover-preview img{width:100%;height:100%;object-fit:contain}.vocabulary-suggestions{display:flex;flex-wrap:wrap;gap:6px}.vocabulary-suggestions[hidden],[hidden]#experienceCoverField,[hidden]#experienceCoverPreview{display:none!important}.vocabulary-suggestions button{font:inherit;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 10px;cursor:pointer}
+/* Empty diary and local backup guidance */
+.diary-start{max-width:570px;margin:clamp(16px,7vh,80px) auto 0}
+.diary-start h2{margin:0 0 14px;font:500 clamp(32px,5vw,44px)/1.1 var(--serif);letter-spacing:-.02em}
+.diary-start p{margin:0;line-height:1.55}
+.diary-start .start-actions{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 10px}
+.diary-start .start-sources{font-size:14px;margin-bottom:22px}
+body:has(#home.active .diary-start:not([hidden])) #personalStatus[data-status="ready"]{display:none}
+.diary-start .start-storage{border-top:1px solid var(--line);padding-top:18px;font-size:14px}
+.diary-start .start-storage p{margin-bottom:6px}
+.diary-start .catalogue-text-link,.backup-hint .catalogue-text-link{min-height:44px}
+.backup-hint{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-bottom:24px;border-bottom:1px solid var(--line);padding-bottom:10px;font-size:14px}
+.backup-hint[hidden],.diary-start:not([hidden])~.diary-section{display:none}
+.data-panel{margin-bottom:30px}
+.data-panel .muted{max-width:72ch;margin:10px 0}
+.data-panel summary{cursor:pointer;min-height:44px;display:list-item;padding-top:12px}
+.data-panel .backup-actions{margin-top:8px}
+.backup-feedback{font-size:14px;line-height:1.55;margin-top:12px}
+.backup-feedback:empty{display:none}
+#import .btn,.diary-start .btn{min-height:44px}
+#importFiles{scroll-margin-top:24px}
+@media(max-width:800px){.import-grid{grid-template-columns:1fr}}
+@media(max-width:600px){
+ .diary-start{margin-top:8px}
+ .diary-start .start-actions{margin-top:18px}
+ .backup-hint{gap:0 18px}
+ .backup-hint span{width:100%}
+}
 </style>
 <link rel="stylesheet" href="/pathos-personal/catalogue-setup.css">
 <link rel="stylesheet" href="/pathos-personal/publish.css">
@@ -796,7 +823,7 @@ body:not(.pathos-owner) .experience-edit{display:none}
 
 <header class="topbar">
   <div class="archive-heading"><h1 class="pathos-wordmark" aria-label="Πathos"><span class="pathos-pi" aria-hidden="true">Π</span><span>athos</span></h1></div>
-  <div class="top-actions"><span class="personal-status" id="personalStatus" data-status="loading" role="status" aria-live="polite">Loading local archive…</span><button type="button" class="btn personal-install" id="installPersonalBtn">Install app</button><button type="button" class="btn" id="openFriendsBtn" aria-controls="friends" hidden>Friends</button><button type="button" class="btn" id="openPublishingBtn" aria-controls="publishing" hidden>Publish online</button><details class="settings-menu" id="settingsMenu"><summary class="btn subtle" aria-label="Catalogues, import and backup" title="Catalogues, import and backup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></summary><div class="more-menu-panel"><button type="button" class="menu-view" data-view="metadata">Catalogues & covers</button><button type="button" class="menu-view" data-view="import">Import & backup</button></div></details><button class="btn primary" id="addBtn">+ Add experience</button></div>
+  <div class="top-actions"><span class="personal-status" id="personalStatus" data-status="loading" role="status" aria-live="polite">Loading local archive…</span><button type="button" class="btn personal-install" id="installPersonalBtn">Install app</button><button type="button" class="btn" id="openFriendsBtn" aria-controls="friends" hidden>Friends</button><button type="button" class="btn" id="openPublishingBtn" aria-controls="publishing" hidden>Publish online</button><details class="settings-menu" id="settingsMenu"><summary class="btn subtle" aria-label="Settings — catalogues, import and backup" title="Settings — catalogues, import and backup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></summary><div class="more-menu-panel"><button type="button" class="menu-view" data-view="metadata">Catalogues & covers</button><button type="button" class="menu-view" data-view="import">Import & backup</button></div></details><button class="btn primary" id="addBtn">+ Add experience</button></div>
 </header>
 <nav class="tabs" aria-label="Πathos pages">
   <button data-view="home" class="tab active"><svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg><span class="tab-label">Home</span></button>
@@ -816,9 +843,24 @@ body:not(.pathos-owner) .experience-edit{display:none}
 </nav>
 <main>
 <section id="home" class="view active">
-  <aside class="catalogue-intro" id="catalogueIntro" aria-labelledby="catalogueIntroTitle" hidden>
-    <div><h2 id="catalogueIntroTitle">Find books, films and TV automatically</h2><p>Book search is ready to use. Add optional catalogues for more book results and film & TV search.</p></div>
-    <div class="catalogue-actions"><button type="button" class="btn primary" id="introCatalogueSetup">Set up catalogues</button><button type="button" class="btn subtle" id="catalogueIntroLater">Later</button></div>
+  <section class="diary-start" id="diaryStart" aria-labelledby="diaryStartTitle" hidden>
+    <h2 id="diaryStartTitle">Your cultural diary</h2>
+    <p>Start with a book you’re reading, a film you’ve seen or a concert you went to. Add a rating, write a review or save a favourite passage.</p>
+    <div class="start-actions">
+      <button type="button" class="btn primary" id="startEntry">Add your first experience</button>
+      <button type="button" class="btn" id="startImport">Import entries</button>
+    </div>
+    <p class="start-sources muted">Import from StoryGraph, Letterboxd or a CSV file.</p>
+    <div class="start-storage muted">
+      <p>No account needed. Your diary is private unless you publish it. It stays in this browser on this device and doesn’t sync.</p>
+      <p>Clearing site data can erase your diary. Back up regularly in Settings → <button type="button" class="catalogue-text-link" id="startBackup">Import &amp; backup</button>.</p>
+      <button type="button" class="catalogue-text-link" id="startRestore">Restore a Πathos backup</button>
+    </div>
+  </section>
+  <aside class="backup-hint muted" id="backupHint" hidden>
+    <span>Keep a copy of your diary outside this browser.</span>
+    <button type="button" class="catalogue-text-link" id="hintBackup">Export backup</button>
+    <button type="button" class="catalogue-text-link" id="dismissBackupHint">Dismiss</button>
   </aside>
   <div class="home-highlights">
     <section id="currentSection" class="hidden">
@@ -1037,38 +1079,51 @@ body:not(.pathos-owner) .experience-edit{display:none}
 </section>
 
 <section id="import" class="view">
-  <div class="section-head"><div><h2>Import</h2></div></div>
+  <div class="section-head"><div><h2>Import &amp; backup</h2></div></div>
+  <section class="panel data-panel" aria-labelledby="backupTitle">
+    <h3 id="backupTitle">Back up your diary</h3>
+    <p class="muted">Your diary stays in this browser profile on this device. Publishing shares a copy of selected entries. It doesn’t back up or sync your diary.</p>
+    <p class="muted">Export regularly and before clearing site data or switching browsers or devices. Keep the JSON file somewhere private, ideally on another device.</p>
+    <div class="backup-actions">
+      <button type="button" class="btn primary" id="backupBtn">Export backup</button>
+      <button type="button" class="btn" id="restoreBtn" aria-describedby="restoreHelp">Restore backup</button>
+      <input id="restoreInput" type="file" accept="application/json,.json" hidden>
+      <button type="button" class="btn" id="undoRestoreBtn" hidden>Undo last restore</button>
+    </div>
+    <div class="backup-feedback" id="backupFeedback" role="status"></div>
+    <details id="restoreGuide">
+      <summary>What’s included and how to switch devices</summary>
+      <p class="muted">The file includes private entries, reviews, passages, editions and uploaded covers. Keep your publishing recovery code separately. Friends, catalogue keys and publishing settings stay in this browser.</p>
+      <p class="muted" id="restoreHelp">Transfer the file to your new device, then open Settings → Import &amp; backup → Restore backup. Check the entry count before confirming. Restoring replaces the diary in this browser. Export any entries you want to keep first.</p>
+      <p class="muted">Undo last restore brings back the previous diary on this device. Only the most recent copy is kept, and clearing site data removes it too.</p>
+    </details>
+  </section>
+  <div class="section-head"><h3 id="importFiles" tabindex="-1">Import entries</h3></div>
   <div id="importReport" class="import-report hidden"></div>
   <div class="import-grid">
     <div class="panel">
       <h3>Letterboxd export</h3>
       <p class="muted">Choose the ZIP that Letterboxd gives you. The importer combines watched, ratings, diary, reviews and likes instead of importing them as duplicates.</p>
-      <label class="btn primary file-btn">Choose Letterboxd ZIP<input id="letterboxdZipInput" type="file" accept=".zip,application/zip" hidden></label>
+      <button type="button" class="btn primary" data-import-file="letterboxdZipInput">Choose Letterboxd ZIP</button>
+      <input id="letterboxdZipInput" type="file" accept=".zip,application/zip" hidden>
     </div>
     <div class="panel">
       <h3>StoryGraph export</h3>
       <p class="muted">Choose the StoryGraph CSV. Read, currently-reading, to-read and DNF statuses are preserved, together with dates, rating, review, format and ISBN/UID.</p>
-      <label class="btn primary file-btn">Choose StoryGraph CSV<input id="storygraphInput" type="file" accept=".csv,text/csv" hidden></label>
+      <button type="button" class="btn primary" data-import-file="storygraphInput">Choose StoryGraph CSV</button>
+      <input id="storygraphInput" type="file" accept=".csv,text/csv" hidden>
     </div>
     <div class="panel">
       <h3>Generic CSV</h3>
-      <p class="muted">For theatre, games or other media later. Recognised fields include Title, Type, Creator, Start Date, End Date, Rating, Review, Tags and Status.</p>
-      <label class="btn file-btn">Choose CSV<input id="genericInput" type="file" accept=".csv,text/csv" hidden></label>
+      <p class="muted">For theatre, games or other media. Recognised fields include Title, Type, Creator, Start Date, End Date, Rating, Review, Tags and Status.</p>
+      <button type="button" class="btn" data-import-file="genericInput">Choose CSV</button>
+      <input id="genericInput" type="file" accept=".csv,text/csv" hidden>
     </div>
   </div>
-  <div class="panel compact data-panel">
-    <h3>Backups & data safety</h3>
-    <p class="muted">Your archive is stored <strong>only on this device</strong>, in an IndexedDB database. No sign-in or cloud account is needed. Export JSON backups regularly, especially before deleting browser data, reinstalling your operating system or changing devices.</p>
-    <div class="backup-actions">
-      <button class="btn primary" id="backupBtn">Export backup</button>
-      <label class="btn file-btn">Restore backup<input id="restoreInput" type="file" accept="application/json,.json" hidden></label>
-      <button type="button" class="btn" id="undoRestoreBtn" hidden>Undo last restore</button>
-    </div>
-    <details class="danger-details"><summary>Reset my local archive</summary>
-      <p class="metadata-note">Permanently clear this device's Πathos Personal collection. Export a backup first.</p>
-      <button type="button" class="btn danger" id="resetPersonalBtn">Delete local archive</button>
-    </details>
-  </div>
+  <details class="danger-details"><summary>Reset my local archive</summary>
+    <p class="metadata-note">Permanently clear this device's Πathos Personal collection. Export a backup first.</p>
+    <button type="button" class="btn danger" id="resetPersonalBtn">Delete local archive</button>
+  </details>
 </section>
 </main>
 
@@ -1903,6 +1958,9 @@ const diaryObserver=new ResizeObserver(scheduleDiaryLayout);diaryObserver.observ
 window.addEventListener('resize',scheduleDiaryLayout);
 document.fonts.ready.then(scheduleDiaryLayout);
 function renderTimeline(){
+  const empty=!db.works.length&&!db.experiences.length;
+  $('diaryStart').hidden=!window.pathosPersonalReady||!empty;
+  if(empty)$('backupHint').hidden=true;
   const track=$('timelineList'),more=$('diaryMoreBtn'),all=datedExperiences(),shown=all.slice(0,diaryLimit);
   track.classList.toggle('is-empty',!all.length);more.hidden=all.length<=shown.length;
   if(!all.length){track.innerHTML='<div class="empty">Your dated experiences will appear here as you add them.</div>';return;}
@@ -2345,7 +2403,11 @@ $('entryForm').addEventListener('submit',async ev=>{if(!window.pathosCanEdit||ar
     else e.workId=findOrCreateWork(data).id;
     Object.assign(e,{startDate:data.startDate,endDate:data.endDate,rating:data.rating===''?'':Number(data.rating),venue:data.venue,viewingLanguage:data.type==='Book'?'':data.viewingLanguage,sourceUrl:safeWebUrl(data.sourceUrl||''),review:data.review,tags:data.tags,repeat:data.repeat,status:data.status||'completed',quotes:normalizeQuotes(data.quotes||[]),edition:data.type==='Book'?normalizeEdition(data.edition):null,...(data.type!=='Book'?{cover:data.cover||''}:{}),...(data.type==='Book'?{moods:uniqueText(data.moods||[]),pace:normalizePace(data.pace)}:{})});const w=workFor(e.workId);saveWorkFlags(w,data);if(e.edition?.cover&&w&&!w.catalogueCover)w.cover=e.edition.cover;toast('Saving changes…')
   }
-  else{const added=addExperience(data);saveWorkFlags(workFor(added.workId),data);toast('Saving experience…')}$('entryDialog').close();saveDb();
+  else{const added=addExperience(data);saveWorkFlags(workFor(added.workId),data);toast('Saving experience…')}
+  const firstEntry=!editingExperienceId&&db.experiences.length===1;
+  $('entryDialog').close();
+  const saved=await saveDb();
+  if(saved&&firstEntry&&db.experiences.length)$('backupHint').hidden=false;
 });
 $('deleteBtn').onclick=()=>{if(!window.pathosCanEdit||archiveBusy)return;if(!editingExperienceId)return;if(confirm('Delete this experience?')){const e=db.experiences.find(x=>x.id===editingExperienceId);db.experiences=db.experiences.filter(x=>x.id!==editingExperienceId);if(e&&!db.experiences.some(x=>x.workId===e.workId))db.works=db.works.filter(w=>w.id!==e.workId);$('entryDialog').close();saveDb();toast('Deleting locally…')}};
 $('addQuoteBtn').onclick=()=>appendQuoteRow();$('addBtn').onclick=()=>openEntryDialog();if($('heroAddBtn'))$('heroAddBtn').onclick=()=>openEntryDialog();$('closeDialog').onclick=$('cancelBtn').onclick=()=>$('entryDialog').close();$('closeWorkDialog').onclick=()=>$('workDialog').close();
@@ -2427,18 +2489,44 @@ if($('editionCoverInput'))$('editionCoverInput').addEventListener('input',render
 if($('editionCoverFile'))$('editionCoverFile').addEventListener('change',async ev=>{const file=ev.target.files?.[0];if(!file)return;try{$('editionCurrent').textContent='Compressing your cover…';const url=await compressCover(file);$('entryForm').elements.editionCover.value=url;renderEditionPreview();$('editionCurrent').textContent='Custom cover selected. It will be stored with this reading and included in backups.'}catch{$('editionCurrent').textContent='Could not read that image.'}ev.target.value=''});
 for(const id of ['editionLanguageFilter','editionPublisherFilter'])$(id).addEventListener('input',()=>{cancelEditionLookup();editionNext=null;editionVisible=30;renderEditionResults($('editionSearch').value)});
 if($('enrichBooksBtn'))$('enrichBooksBtn').onclick=()=>enrichWorks('books');if($('enrichFilmsBtn'))$('enrichFilmsBtn').onclick=()=>enrichWorks('screen');if($('enrichAllBtn'))$('enrichAllBtn').onclick=enrichEverything;
-$('backupBtn').onclick=()=>exportArchive(db);
+$('startEntry').onclick=()=>openEntryDialog();
+document.querySelectorAll('[data-import-file]').forEach(button=>{
+  button.onclick=()=>$(button.dataset.importFile).click();
+});
+$('startImport').onclick=()=>{
+  showView('import');
+  $('importFiles').focus({preventScroll:true});
+  $('importFiles').scrollIntoView({block:'start',behavior:'instant'});
+};
+$('startRestore').onclick=()=>$('restoreInput').click();
+$('restoreBtn').onclick=()=>$('restoreInput').click();
+$('dismissBackupHint').onclick=()=>{$('backupHint').hidden=true;};
+function showBackupTools(){
+  showView('import');
+  $('backupBtn').focus({preventScroll:true});
+}
+$('startBackup').onclick=showBackupTools;
+$('hintBackup').onclick=()=>{
+  showBackupTools();
+  $('backupBtn').click();
+};
+$('backupBtn').onclick=()=>{
+  exportArchive(db);
+  $('backupHint').hidden=true;
+  $('backupFeedback').textContent='Check your downloads for the JSON file and keep a private copy outside this device.';
+};
 async function replacePersonalArchive(next){
   if(!window.pathosCanEdit||archiveBusy)return;
   if($('entryDialog').open||backgroundTasks){alert('Save or close the open entry and wait for imports or metadata before restoring.');return;}
-  if(!confirm('Replace this device’s archive with '+next.works.length+' works and '+next.experiences.length+' experiences? A recovery copy of the current archive will be saved on this device.'))return;
+  const counts=archive=>archive.works.length+' '+(archive.works.length===1?'work':'works')+' and '+archive.experiences.length+' '+(archive.experiences.length===1?'entry':'entries');
+  if(!confirm('Replace the diary in this browser?\n\nCurrent diary — '+counts(db)+'\nBackup — '+counts(next)+'\n\nOnly the last restore can be undone in Import & backup.'))return;
   archiveBusy=true;
   try{
     await saveQueue;
     if(lastSaveFailed){alert('Export your unsaved changes and reload before restoring.');return;}
     const previous=clone(db);
     if(await queueLocalSave(next,previous)){
-      db=next;renderAll();$('undoRestoreBtn').hidden=false;toast('Backup restored locally');
+      db=next;$('backupHint').hidden=true;$('backupFeedback').textContent='';renderAll();$('undoRestoreBtn').hidden=false;toast('Backup restored locally');
     }
   }finally{archiveBusy=false;}
 }
