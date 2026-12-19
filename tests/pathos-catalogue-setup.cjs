@@ -38,7 +38,10 @@ let browser,origin;
     return route.abort();
   });
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(origin+'/pathos-personal/index.html');
+  const appUrl=new URL('/pathos-personal/index.html',origin);
+  // Netlify's feedback drawer overlaps the phone navigation on deploy previews.
+  if(process.env.PATHOS_CATALOGUE_PREVIEW)appUrl.searchParams.set('ntl-drawer-state','hidden');
+  await page.goto(appUrl.href);
   await page.waitForFunction(()=>window.pathosPersonalReady&&window.PathosCatalogues);
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
