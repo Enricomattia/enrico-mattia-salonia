@@ -13,6 +13,7 @@ const {chromium}=require('playwright');
 const {checkTimeline}=require('./pathos-timeline.cjs');
 const {checkEntryDetails}=require('./pathos-entry-details.cjs');
 const {checkCoverAccents}=require('./pathos-cover-accent.cjs');
+const {checkEpigraphs}=require('./pathos-epigraphs.cjs');
 const {checkNavigation,navigatePage}=require('./pathos-navigation.cjs');
 const {checkPreferences}=require('./pathos-preferences.cjs');
 const {checkEntryImprovements}=require('./pathos-entry-improvements.cjs');
@@ -147,6 +148,7 @@ async function checkArchiveViews(page){
   browser=await chromium.launch(launch);
   const ctx=await context();
   let page=await personal(ctx);
+  await run('automatic and explicit epigraphs, rereads, cancellation and backups',()=>checkEpigraphs(page,{backup,restore}));
   await run('direct visual review editing, history, safe paste, exact backups and offline editing',()=>checkReviewFormatting(page,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS}));
   await run('create, edit, delete and reload through the personal form',async()=>{
     assert.equal((await archive(page)).works.length,0);
@@ -425,6 +427,9 @@ async function checkArchiveViews(page){
     assert.equal(await app.locator('link[rel="manifest"]').getAttribute('href'),'/pathos-personal/manifest.webmanifest');
     const manifest=await app.evaluate(()=>fetch('/pathos-personal/manifest.webmanifest').then(response=>response.json()));
     assert.equal(manifest.name,'Pathos');assert.equal(manifest.short_name,'Pathos');assert.equal(manifest.id,'/pathos-personal/');
+    await app.evaluate(()=>openWork('book-1'));
+    assert.equal(await app.locator('.work-epigraph').evaluate(el=>el.firstChild.textContent),'A saved passage');
+    await app.locator('#closeWorkDialog').click();
     assert.equal(await app.title(),'Pathos');
     await app.screenshot({path:path.join(temporary,'personal.png'),fullPage:true});
     await installed.close();
@@ -450,6 +455,7 @@ async function checkArchiveViews(page){
     assert.equal(await guest.locator('.experience-review em').innerText(),'italics');
     assert.equal(await guest.locator('.experience-review img').count(),0);
     assert.equal(await guest.locator('.experience-edit').isVisible(),false);
+    assert.equal(await guest.locator('.work-epigraph').evaluate(el=>el.firstChild.textContent),'A saved passage');
     await guest.locator('#closeWorkDialog').click();
     await guest.evaluate(()=>{
       db.works.push({id:'empty-work',type:'Book',title:'Empty work'});
@@ -463,6 +469,7 @@ async function checkArchiveViews(page){
     await hosted.addInitScript(()=>{window.mockOwner=true;});
     const owner=await observe(await hosted.newPage());await owner.goto(origin+'/pathos/app.html');
     await owner.waitForFunction(()=>window.pathosCanEdit);
+    await checkEpigraphs(owner,{backup,restore});
     await checkReviewFormatting(owner,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS});
     await checkNavigation(owner,process.env.PATHOS_UI_SCREENSHOTS);
     await checkEntryDetails(owner,{backup,restore});
