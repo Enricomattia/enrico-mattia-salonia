@@ -31,11 +31,11 @@ export const papers: Paper[] = [
   {
     id: "up",
     title: "A Foundation for Universalisation in Games",
-    status: "Working paper — new version coming soon",
+    status: "Submitted",
     ssrn: "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5284245",
     abstract:
-      "I study the behaviour of individuals who have preferences for universalisation. When considering a course of action, they evaluate the consequence that would occur if everyone else acted equivalently, according to some criterion of equivalence. That is, they universalise their behaviour. I develop and axiomatise a model for individuals who value their choices in light of the consequences they induce when their action is universalised. The key behavioural prediction is that the independence axiom is satisfied only among actions that are universalised equivalently. I impose conditions to single out the most prominent models of universalisation, compare them, highlight and arguably overcome their limitations. I propose a unifying model of universalisation inspired by the equal sacrifice principle.",
-    tex: String.raw`\begin{aligned}U_i(\alpha_i) = {} & (1-\kappa) \sum_{a_i, a_{-i}} \alpha_i(a_i)\,\mu_{i}(a_{-i})\,u_i(c(a_i, a_{-i})) \\ & + \kappa \sum_{a_i, a_{-i}} \alpha_i(a_i)\,T(\alpha_i)(a_{-i})\,u_i(c(a_i, a_{-i}))\end{aligned}`,
+      "I study the behaviour of individuals who have preferences for universalisation. When considering an action, they evaluate the consequence that would occur if their opponent chose the action most like their own. Which opponent actions are alike is subjective: for each of his actions, the individual ranks the opponent's actions by how alike they are to it, in what I call a likeness order. I axiomatically characterise preferences exhibiting a combination of subjective expected utility and universalisation reasoning for players in a game. The characterisation allows me to identify from observable behaviour across different games the likeness orders the individual follows, separately from beliefs about the opponent. I show how several universalisation preferences in the literature can be expressed with specific likeness orders. I then propose a new preference inspired by the equal sacrifice principle.",
+    tex: String.raw`U_B (\rho) = (1-\kappa) \sum_{b\in B} \mu (b \mid B) u (c(\rho,b)) + \kappa u (c(\rho,\ell_B)),`,
   },
   {
     id: "red",
