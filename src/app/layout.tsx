@@ -4,7 +4,6 @@ import "katex/dist/katex.min.css";
 import "../styles/globals.css";
 import "./site.css";
 import SiteHeader from "@/components/SiteHeader";
-import SiteFooter from "@/components/SiteFooter";
 import MicrosoftClarity from "@/components/MicrosoftClarity";
 
 const spectral = Spectral({
@@ -53,7 +52,6 @@ export default function RootLayout({
         <MicrosoftClarity />
         <SiteHeader />
         {children}
-        <SiteFooter />
       </body>
     </html>
   );
