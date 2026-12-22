@@ -22,7 +22,7 @@ export const papers: Paper[] = [
   {
     id: "bdp",
     title: "Identifying Belief-dependent Preferences",
-    status: "Working paper",
+    status: "Working paper — new version coming soon",
     ssrn: "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5273829",
     abstract:
       "Belief-dependent preferences — where an individual's well-being depends directly on her beliefs — have been proposed to explain phenomena such as information avoidance, overconfidence, and polarisation. However, existing theories of belief-dependent preferences struggle to generate testable predictions or to simultaneously identify beliefs and preferences. This paper addresses these issues by providing an axiomatic characterisation of a class of preferences and belief-updating rules that deviate from Bayesian updating. Preferences, beliefs, and updating rules are identified from choices over contingent menus, each comprising a menu of acts available at a later time contingent on an uncertain state of the world. The results provide a theory-based approach to experimental designs for testing information avoidance, distortion, and other behaviours consistent with belief-dependent preferences.",
