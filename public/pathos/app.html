@@ -769,6 +769,7 @@ body:not(.pathos-owner) .experience-edit{display:none}
 <link rel="stylesheet" href="/pathos/discover.css">
 <link rel="stylesheet" href="/pathos-personal/friends.css">
 <link rel="stylesheet" href="/pathos/review-format.css">
+<link rel="stylesheet" href="/pathos/year-wrap.css">
 </head>
 <body>
 
@@ -856,10 +857,14 @@ body:not(.pathos-owner) .experience-edit{display:none}
 
 <section id="insights" class="view">
   <div class="insight-top">
-    <div class="period-switch" id="insightPeriod" role="group" aria-label="Period"></div>
+    <div class="year-tools">
+      <div class="period-switch" id="insightPeriod" role="group" aria-label="Period"></div>
+      <button type="button" class="wrap-launch" id="yearWrap" hidden></button>
+    </div>
     <h2 id="insightHeadline" class="insight-headline"></h2>
     <div class="insight-stat-row" id="insightStats"></div>
   </div>
+  <section class="insight-block" id="yearPicks" hidden></section>
   <section class="insight-block" id="yearCoversSection" aria-labelledby="yearCoversHeading"><h3 id="yearCoversHeading">The year in covers</h3><div id="yearCovers" class="year-covers"></div></section>
   <div class="insight-grid">
     <section class="chart-panel"><div class="chart-head"><div><h3>How you rate</h3></div><div class="chart-note" id="ratingDistNote"></div></div><div id="ratingDistribution"></div></section>
@@ -1079,6 +1084,8 @@ body:not(.pathos-owner) .experience-edit{display:none}
   <div id="workDialogBody"></div>
 </dialog>
 
+<dialog id="yearWrapDialog" aria-labelledby="wrapTitle"></dialog>
+<script src="/pathos/year-wrap.js"></script>
 <script src="/pathos/markdown-it.min.js"></script>
 <script src="/pathos/review-format.js"></script>
 <script src="/pathos/review-editor.js"></script>
@@ -1190,6 +1197,7 @@ function prepareBackup(value){
     if(typeof e.workId!=='string'||!ids.has(e.workId))throw new Error('An experience references a missing work.');
     textFields(e,['startDate','endDate','loggedDate','review','venue','sourceUrl','status','source','viewingLanguage','cover']);
     if(e.isPublic!=null&&typeof e.isPublic!=='boolean')throw new Error('Invalid publication setting.');
+    if(e.yearFavourite!==undefined&&typeof e.yearFavourite!=='boolean')throw new Error('Invalid yearly favourite.');
     if(e.rating!=null&&e.rating!==''&&(!Number.isFinite(Number(e.rating))||Number(e.rating)<0||Number(e.rating)>5))throw new Error('Invalid rating.');
     if(e.moods!=null&&(!Array.isArray(e.moods)||e.moods.some(x=>typeof x!=='string')))throw new Error('Invalid book moods.');
     if(e.pace!=null&&!['','slow','medium','fast'].includes(e.pace))throw new Error('Invalid book pace.');
@@ -1405,7 +1413,7 @@ function renderFavourites(){
   $('favouritesShelf').innerHTML=works.map(w=>{const e=experiencesFor(w.id)[0];return `<button type="button" class="favourite-cover-btn" data-work="${esc(w.id)}" title="${esc(w.title)}" aria-label="Open ${esc(w.title)}">${coverHTML(w,'favourite-cover',e)}</button>`}).join('');
   $('favouritesShelf').querySelectorAll('[data-work]').forEach(button=>button.onclick=()=>openWork(button.dataset.work));
 }
-window.addEventListener('pathos-owner-change',renderFavourites);
+window.addEventListener('pathos-owner-change',()=>{renderFavourites();renderInsights()});
 // Suggestions and counts derive from the currently loaded archive, including imports.
 function languageTerms(value){
  return uniqueText(splitTags(value).map(term=>languageLabel(term.replace(/\s+/g,' '))));
@@ -1473,8 +1481,8 @@ function inInsightPeriod(e){const p=activeInsightPeriod();return p==='all'||date
 function countNoun(n,[one,many]){return `${n.toLocaleString()} ${n===1?one:many}`}
 function monthName(key){const m=String(key).match(/^(\d{4})-(\d{2})/);return m?new Date(`${m[1]}-${m[2]}-01T12:00:00`).toLocaleDateString(undefined,{month:'long'}):''}
 function renderInsights(){
-  const period=activeInsightPeriod(),year=currentYear(),allTime=period==='all';
-  $('insightPeriod').innerHTML=[[year,year],['all','All time']].map(([value,label])=>`<button type="button" data-period="${value}" aria-pressed="${period===value}">${label}</button>`).join('');
+  const period=activeInsightPeriod(),allTime=period==='all';
+  renderYearWrap(period);
   const experienced=db.experiences.filter(e=>e.status!=='planned'&&inInsightPeriod(e));
   const rated=experienced.filter(insightHasRating),reviewed=experienced.filter(insightReview);
   const words=reviewed.reduce((sum,e)=>sum+reviewWords(e),0),five=rated.filter(e=>Number(e.rating)===5).length;

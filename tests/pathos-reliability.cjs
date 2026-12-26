@@ -95,6 +95,67 @@ async function backup(page){
   return JSON.parse(Buffer.concat(chunks).toString());
 }
 async function run(name,fn){await fn();console.log('PASS '+name);}
+async function checkYearWrap(page){
+  const original=await archive(page);
+  const entries=[
+    ['first','book-1','2019-10-01'],['repeat','book-1','2021-10-02'],
+    ['again','book-1','2021-11-02'],['film','film','2021-10-08'],
+    ['planned','book-1','2021-10-09'],['undated','film','']
+  ].map(([id,workId,endDate])=>({
+    id,workId,endDate,status:id==='planned'?'planned':'completed',isPublic:true,
+    review:id==='repeat'?'An **October** review.':'',quotes:[]
+  }));
+  const value={schemaVersion:6,works:[{id:'book-1',title:'Revisited',type:'Book'},{id:'film',title:'A film',type:'Film',liked:true}],experiences:entries};
+  await page.evaluate(async data=>{db=data;await saveDb();showView('insights');},value);
+  await page.setViewportSize({width:375,height:740});
+  await page.selectOption('#insightPeriod select','2021');
+  assert.equal(await page.locator('#yearCovers button').count(),3);
+  await page.click('#yearWrap');
+  const dialog=page.locator('#yearWrapDialog');
+  assert.match(await dialog.innerText(),/3 experiences/);
+  assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await dialog.locator('[data-next]').click();
+  assert.match(await dialog.innerText(),/An October review/);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await dialog.locator('.wrap-row').count(),2);
+  await dialog.locator('[data-next]').click();
+  assert.equal(await dialog.locator('[data-pick]').count(),3);
+  await dialog.locator('select').selectOption('Book');
+  assert.equal(await dialog.locator('[data-pick]').count(),2);
+  await dialog.locator('[data-pick="repeat"]').click();
+  await dialog.locator('[data-next]').click();
+  await saved(page);
+  assert.equal(await page.locator('#yearPicks [data-exp="repeat"]').count(),1);
+  assert.equal(await page.locator('#favouritesShelf [data-work="book-1"]').count(),0);
+  assert.equal(await page.locator('#favouritesShelf [data-work="film"]').count(),1);
+  const exported=await backup(page);
+  assert.deepEqual(exported.experiences.filter(e=>e.yearFavourite).map(e=>e.id),['repeat']);
+  assert.equal(exported.experiences[1].isPublic,true);
+  assert.equal(await page.evaluate(data=>prepareBackup(data).experiences[1].yearFavourite,exported),true);
+  const personalMode=page.url().includes('personal');
+  if(personalMode)await page.context().setOffline(true);
+  else await page.waitForFunction(()=>window.mockCloud.experiences[1]?.yearFavourite);
+  await page.reload();
+  await page.waitForFunction(()=>window.pathosCanEdit);
+  await page.evaluate(()=>showView('insights'));
+  await page.selectOption('#insightPeriod select','2019');
+  assert.equal(await page.locator('#yearPicks').isVisible(),false);
+  await page.selectOption('#insightPeriod select','2021');
+  await page.click('#yearPicks .btn');
+  await dialog.locator('[data-only]').click();
+  assert.equal(await dialog.locator('[data-pick]').count(),1);
+  await dialog.locator('[data-pick="repeat"]').click();
+  await dialog.locator('[data-next]').click();
+  await saved(page);
+  assert.equal(await page.locator('#yearPicks').isVisible(),false);
+  if(personalMode){
+    await restore(page,exported);
+    assert.equal((await disk(page)).experiences[1].yearFavourite,true);
+    await page.context().setOffline(false);
+  }else await page.waitForFunction(()=>!window.mockCloud.experiences[1]?.yearFavourite);
+  await page.setViewportSize({width:1280,height:800});
+  await page.evaluate(async data=>{db=data;insightPeriod=null;await saveDb();showView('home');},original);
+}
 async function checkArchiveViews(page){
   await checkNavigation(page,process.env.PATHOS_UI_SCREENSHOTS);
   await checkCoverAccents(page);
@@ -181,6 +242,7 @@ async function checkArchiveViews(page){
   });
   await run('movie language, edition series, repeat isolation, round trip and offline reload',()=>checkEntryDetails(page,{backup,restore}));
   await run('favourite shelf, book ownership, single language field, quiet insights and clean reading pages',()=>checkPreferences(page,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS}));
+  await run('Personal retrospective picks, backup and offline reload',()=>checkYearWrap(page));
   await run('shared tag/mood vocabulary, exact filters, statistics, universal uploads and offline backup continuity',()=>checkEntryImprovements(page,{backup,restore}));
   await run('quiet edition/venue cards, automatic book completion, saved detail suggestions and filtered statistics',()=>checkEntryRecall(page,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS}));
   await run('saved genres, shared starter terms, punctuation, empty archives and offline continuity',()=>checkGenreVocabulary(page,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS}));
@@ -362,7 +424,7 @@ async function checkArchiveViews(page){
     await app.waitForFunction(()=>document.querySelector('meta[name="pathos-test-release"]').content==='current');
     await app.waitForFunction(()=>window.pathosPersonalReady);
     assert.deepEqual((await archive(app)).experiences,updateFixture.experiences);
-    for(const asset of ['markdown-it.min.js','review-format.js','review-format.css','review-editor.js','catalogue-setup.js','catalogue-setup.css','publish.js','publish-core.mjs','publish-netlify.mjs','publish-hosted.mjs','publish.css','publish-config.js','publish-cloudflare.mjs','published-reader.txt','published-reader.js','published-reader.css','friends.js','friends.css','public-profile.mjs','manifest.webmanifest']){
+    for(const asset of ['year-wrap.js','year-wrap.css','markdown-it.min.js','review-format.js','review-format.css','review-editor.js','catalogue-setup.js','catalogue-setup.css','publish.js','publish-core.mjs','publish-netlify.mjs','publish-hosted.mjs','publish.css','publish-config.js','publish-cloudflare.mjs','published-reader.txt','published-reader.js','published-reader.css','friends.js','friends.css','public-profile.mjs','manifest.webmanifest']){
       assert.equal(await app.evaluate(async name=>{
         const key=(await caches.keys()).find(key=>key.startsWith('pathos-personal-shell-'));
         return(await(await caches.open(key)).match('/pathos-personal/'+name)).text();
@@ -440,6 +502,8 @@ async function checkArchiveViews(page){
     const guest=await observe(await hosted.newPage());await guest.goto(origin+'/pathos/app.html');
     await guest.waitForFunction(()=>document.querySelector('.pathos-sync-status').textContent==='Public archive');
     assert.equal(await guest.evaluate(()=>window.pathosCanEdit),false);
+    assert.equal(await guest.locator('#yearWrap').evaluate(el=>el.hidden),true);
+    assert.equal(await guest.locator('#yearPicks').innerHTML(),'');
     assert.equal(await guest.locator('#addBtn').isVisible(),false);
     assert.deepEqual(await guest.evaluate(()=>window.mockCalls),['pathos_get_public_archive']);
     await guest.evaluate(()=>{
@@ -467,6 +531,7 @@ async function checkArchiveViews(page){
     await checkNavigation(owner,process.env.PATHOS_UI_SCREENSHOTS);
     await checkEntryDetails(owner,{backup,restore});
     await checkPreferences(owner,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS});
+    await checkYearWrap(owner);
     await checkEntryImprovements(owner,{backup,restore});
     await checkEntryRecall(owner,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS});
     await checkGenreVocabulary(owner,{backup,restore,outputDirectory:process.env.PATHOS_UI_SCREENSHOTS});
