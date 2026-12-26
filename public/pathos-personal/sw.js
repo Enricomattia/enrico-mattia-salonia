@@ -1,8 +1,10 @@
 /* Πathos Personal offline application shell. No access to /pathos or Supabase. */
-const CACHE='pathos-personal-shell-v50';
+const CACHE='pathos-personal-shell-v51';
 const COVERS='pathos-personal-covers-v1';
 const SHELL=[
  '/pathos-personal/index.html',
+ '/pathos-personal/year-wrap.js',
+ '/pathos-personal/year-wrap.css',
  '/pathos-personal/catalogue-setup.js',
  '/pathos-personal/catalogue-setup.css',
  '/pathos-personal/publish.css',
