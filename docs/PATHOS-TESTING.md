@@ -1,5 +1,7 @@
 # Πathos reliability checks
 
+For epigraphs, set `PATHOS_UPDATE_BASELINE_REF=52d78b0` and run `npm run test:pathos` to check the staged v50 → v51 update. The Personal and mocked hosted suites exercise the automatic first passage, explicit choices, rereads, cancellation, removal and JSON restore. Set `PATHOS_PREVIEW_URL` to the Netlify PR preview origin and run `node tests/pathos-preview-details.cjs` to check both deployed editors with synthetic records and mocked Supabase.
+
 For the passage colours in shell v50, set `PATHOS_UPDATE_BASELINE_REF=9869636` and run `npm run test:pathos`. Both interfaces exercise missing, monochrome and unavailable covers, a readable edition of the same book, rerendering, forced colours and unchanged diary data. The Personal update test starts from v49.
 
 For Personal shell v49, run `npm run test:pathos-catalogues` for the empty Home screen, first entry cancellation, keyboard file pickers, mobile layouts, the cached manifest and an offline JSON restore with simulated standalone styling. Set `PATHOS_CATALOGUE_PREVIEW` to the Netlify deploy preview origin to repeat against the deployed assets. These tests use an isolated browser context with synthetic records.
